@@ -7,6 +7,8 @@ change to a flag or exit code bumps the minor version and is marked **BREAKING**
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-01
+
 ### Added
 - Dedicated Core agent plugin manifests: `.antigravity-plugin/plugin.json` (with `displayName`, `logo`, and `suggestedPrompts`) and `.codex-plugin/plugin.json` (with Codex `interface`, `composerIcon`, and `logo`).
 - Enriched `.cursor-plugin/plugin.json` with `displayName`, `category`, and `logo`.
@@ -38,7 +40,8 @@ change to a flag or exit code bumps the minor version and is marked **BREAKING**
 - Secrets in the OS keyring with a 0600 file fallback; `ETORO_API_KEY`, `ETORO_USER_KEY`, `ETORO_ENVIRONMENT` overrides.
 - Agent Skill `skills/etoro-cli`, plugin manifests, `version --check`, release tooling.
 
-[Unreleased]: https://github.com/NunoMotaRicardo/etoro-cli/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/NunoMotaRicardo/etoro-cli/compare/v0.3.0...HEAD
 [0.1.0]: https://github.com/NunoMotaRicardo/etoro-cli/releases/tag/v0.1.0
 [0.2.0]: https://github.com/NunoMotaRicardo/etoro-cli/compare/v0.1.0...v0.2.0
 [0.2.1]: https://github.com/NunoMotaRicardo/etoro-cli/compare/v0.2.0...v0.2.1
+[0.3.0]: https://github.com/NunoMotaRicardo/etoro-cli/compare/v0.2.1...v0.3.0
