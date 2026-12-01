@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Crisp white rounded tile with subtle border so it reads on BOTH light and dark themes -->
+  <rect x="40" y="40" width="432" height="432" rx="104" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="8"/>
+  <!-- Centered near-black NMR monogram (SVG 1.1 safe transform) -->
+  <g transform="translate(256 206) scale(0.86) translate(-256 -230)">
+    
+  <!-- N (x: 96..176) -->
+  <path d="M 96 296 V 164 L 176 296 V 164" fill="none" stroke="#0F172A" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- M (x: 206..306) -->
+  <path d="M 206 296 V 164 L 256 244 L 306 164 V 296" fill="none" stroke="#0F172A" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- R (x: 336..416) -->
+  <path d="M 336 296 V 164 H 382 C 406 164 416 178 416 198 C 416 218 406 232 382 232 H 336 M 376 232 L 414 296" fill="none" stroke="#0F172A" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+
+  </g>
+  <!-- Colored accent footer bar & glyph -->
+  <rect x="116" y="346" width="184" height="18" rx="9" fill="#10B981"/>
+  <g transform="translate(368 355) scale(1.15)">
+          <path d="M -24 16 L -6 -2 L 6 8 L 24 -16" fill="none" stroke="#059669" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M 10 -16 H 24 V -2" fill="none" stroke="#059669" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+</svg>

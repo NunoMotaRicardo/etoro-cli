@@ -84,7 +84,13 @@ copilot plugin install etoro-cli@nmr-plugins
 gemini extensions install https://github.com/NunoMotaRicardo/etoro-cli
 ```
 
-**Antigravity / other Agent Skills tools** — install from `https://github.com/NunoMotaRicardo/etoro-cli`, or copy `skills/etoro-cli/` into your agent's skills directory.
+**Antigravity**
+
+```bash
+agy plugin install https://github.com/NunoMotaRicardo/etoro-cli
+```
+
+**Other Agent Skills tools** — copy `skills/etoro-cli/` into your agent's skills directory.
 
 ### 2. Connect and use with an agent
 

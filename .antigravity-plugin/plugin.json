@@ -1,0 +1,18 @@
+{
+  "name": "etoro-cli",
+  "displayName": "eToro CLI",
+  "version": "0.3.0",
+  "description": "eToro Public API CLI and skill for AI agents: token-lean quotes, portfolio, watchlists, investors, and demo-first trading.",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "What is AAPL trading at on eToro?",
+    "Show my eToro demo portfolio and live PnL",
+    "Search eToro instruments for S&P 500 ETFs"
+  ],
+  "author": {
+    "name": "NunoMotaRicardo",
+    "url": "https://github.com/NunoMotaRicardo"
+  },
+  "homepage": "https://github.com/NunoMotaRicardo/etoro-cli",
+  "repository": "https://github.com/NunoMotaRicardo/etoro-cli"
+}

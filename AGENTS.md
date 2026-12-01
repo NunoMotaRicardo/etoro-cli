@@ -30,7 +30,7 @@ Layering: cmd -> cli -> etoro/routes -> auth/secrets/config (see `specs/layering
 - Before committing: `gofmt -l .` empty, `go vet ./...`, `go test ./...`, `go build ./...`. Tests use `httptest` fakes, never the real API.
 - Exit codes are a contract: 0 ok, 1 error, 2 usage, 3 not connected, 4 confirmation required, 5 ambiguous trade outcome.
 - Every user-visible change adds a `CHANGELOG.md` entry under Unreleased and updates specs, wiki and the skill together.
-- Versions: SemVer, one version across the binary and all manifests (`plugin.json`, `.claude-plugin/`, `.cursor-plugin/`, `gemini-extension.json`). Never hand-edit versions; run `scripts/release.sh X.Y.Z` (it does not push). Bump rules are in `docs/plans/release-process.md`.
+- Versions: SemVer, one version across the binary and all five manifests (`.antigravity-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `gemini-extension.json`; no root `plugin.json`). Never hand-edit versions; run `scripts/release.sh X.Y.Z` (it does not push). Bump rules are in `docs/plans/release-process.md`.
 - Staying current with eToro: follow `docs/plans/provider-sync.md`; record the verified provider state in `specs/provider/compatibility.md`.
 - Never commit API keys, tokens, account ids or personal data.
 

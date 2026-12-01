@@ -27,7 +27,7 @@ Dependency rule: each layer imports only from layers below it; `cli` is never im
 - Application code: `cmd/`, `internal/`
 - Tests: next to the code as `*_test.go` (httptest fake eToro server in `internal/etoro` and `internal/cli`).
 - Specs, planning docs and user docs: see **Folders** above.
-- Skill: `skills/etoro-cli/` (`SKILL.md`, `references/commands.md`). Manifests: `plugin.json`, `.claude-plugin/`, `.cursor-plugin/`, `gemini-extension.json`.
+- Skill: `skills/etoro-cli/` (`SKILL.md`, `references/commands.md`). Assets: `assets/` (`icon.svg`, `logo.png`). Manifests: `.antigravity-plugin/`, `.claude-plugin/`, `.codex-plugin/`, `.cursor-plugin/`, `gemini-extension.json`.
 - Release tooling: `scripts/release.sh`, `scripts/check-versions.sh`, `CHANGELOG.md`, `.goreleaser.yaml`.
 - Data at rest: credentials in the OS keyring (or `credentials.json`, 0600) and a symbol cache under the user cache dir. Nothing else.
 

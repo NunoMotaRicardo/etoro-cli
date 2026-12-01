@@ -11,10 +11,18 @@ new="${1:-}"
 [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || { echo "must be on main" >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "working tree is not clean" >&2; exit 1; }
 
+MANIFESTS=(
+  .antigravity-plugin/plugin.json
+  .claude-plugin/plugin.json
+  .codex-plugin/plugin.json
+  .cursor-plugin/plugin.json
+  gemini-extension.json
+)
+
 last=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n1 || true)
 last=${last#v}
 if [ -z "$last" ]; then
-  last=$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' plugin.json | head -n1)
+  last=$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' .claude-plugin/plugin.json | head -n1)
   # No tag yet: the first release may equal the manifest version.
   greater=$(printf '%s\n%s\n' "$last" "$new" | sort -V | tail -n1)
   [ "$new" = "$last" ] || [ "$greater" = "$new" ] || { echo "$new is lower than $last" >&2; exit 1; }
@@ -26,7 +34,7 @@ git rev-parse "v$new" >/dev/null 2>&1 && { echo "tag v$new already exists" >&2; 
 grep -q '^## \[Unreleased\]' CHANGELOG.md || { echo "CHANGELOG.md has no Unreleased section" >&2; exit 1; }
 
 today=$(date +%Y-%m-%d)
-for f in plugin.json .claude-plugin/plugin.json .cursor-plugin/plugin.json gemini-extension.json; do
+for f in "${MANIFESTS[@]}"; do
   sed -i.bak -E "s/^([[:space:]]*\"version\":[[:space:]]*\")[^\"]*(\")/\1$new\2/" "$f" && rm -f "$f.bak"
 done
 
