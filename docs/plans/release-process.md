@@ -1,7 +1,7 @@
 # Release process
 
 ## Versioning
-SemVer, tags `vX.Y.Z`, first release 0.1.0. One version for the binary and every manifest (`plugin.json`, `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `gemini-extension.json`). Never hand-edit versions.
+SemVer, tags `vX.Y.Z`, first release 0.1.0. One version for the binary and every manifest (`.antigravity-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `gemini-extension.json`). Never hand-edit versions.
 
 ## Bump rules
 | Change | Bump |

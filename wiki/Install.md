@@ -51,6 +51,10 @@ The skill in `skills/etoro-cli/` teaches AI agents to use `etoro-cli` instead of
   ```bash
   gemini extensions install https://github.com/NunoMotaRicardo/etoro-cli
   ```
-- **Antigravity / other Agent Skills tools**: install from `https://github.com/NunoMotaRicardo/etoro-cli`, or copy `skills/etoro-cli/` into your agent's skills directory.
+- **Antigravity**:
+  ```bash
+  agy plugin install https://github.com/NunoMotaRicardo/etoro-cli
+  ```
+- **Other Agent Skills tools**: copy `skills/etoro-cli/` into your agent's skills directory.
 
 Next: [Connect](Connect.md) and [Using with agents](Using-with-agents.md).

@@ -1,10 +1,17 @@
 {
   "name": "etoro-cli",
   "version": "0.2.1",
-  "description": "eToro Public API CLI for AI agents: token-lean quotes, portfolio, watchlists, investors and demo-first trading, with a guided API key wizard.",
-  "author": { "name": "NunoMotaRicardo" },
+  "description": "eToro Public API CLI and skill for AI agents: token-lean quotes, portfolio, watchlists, investors, and demo-first trading.",
+  "author": {
+    "name": "NunoMotaRicardo"
+  },
   "homepage": "https://github.com/NunoMotaRicardo/etoro-cli",
   "repository": "https://github.com/NunoMotaRicardo/etoro-cli",
   "license": "MIT",
-  "keywords": ["etoro", "trading", "cli", "api"]
+  "keywords": [
+    "etoro",
+    "trading",
+    "cli",
+    "api"
+  ]
 }

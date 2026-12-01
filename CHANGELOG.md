@@ -7,6 +7,15 @@ change to a flag or exit code bumps the minor version and is marked **BREAKING**
 
 ## [Unreleased]
 
+### Added
+- Dedicated Core agent plugin manifests: `.antigravity-plugin/plugin.json` (with `displayName`, `logo`, and `suggestedPrompts`) and `.codex-plugin/plugin.json` (with Codex `interface`, `composerIcon`, and `logo`).
+- Enriched `.cursor-plugin/plugin.json` with `displayName`, `category`, and `logo`.
+- NMR family logo assets (`assets/icon.svg` and `assets/logo.png`).
+- JSON, manifest-name, and logo asset validation in `scripts/check-versions.sh`.
+
+### Removed
+- Root `plugin.json` (replaced by `.antigravity-plugin/plugin.json` so Antigravity loads the dedicated manifest natively; Copilot CLI uses `.claude-plugin/plugin.json`).
+
 ## [0.2.1] - 2026-11-21
 
 ### Fixed
