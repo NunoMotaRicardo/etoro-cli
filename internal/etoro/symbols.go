@@ -14,11 +14,10 @@ import (
 
 // Instrument is a resolved instrument.
 type Instrument struct {
-	ID       int64     `json:"id"`
-	Symbol   string    `json:"symbol,omitempty"`
-	Name     string    `json:"name,omitempty"`
-	MarketID int64     `json:"market_id,omitempty"`
-	At       time.Time `json:"at"`
+	ID     int64     `json:"id"`
+	Symbol string    `json:"symbol,omitempty"`
+	Name   string    `json:"name,omitempty"`
+	At     time.Time `json:"at"`
 }
 
 // SymbolCache is a small on-disk symbol to instrument cache.
@@ -103,23 +102,39 @@ func (s *SymbolCache) Put(ins ...Instrument) {
 	s.flush()
 }
 
-func instrumentFrom(o map[string]any) Instrument {
+// InstrumentFrom reads an instrument from any of the provider's instrument shapes.
+func InstrumentFrom(o map[string]any) Instrument {
 	id, _ := Int(o, "instrumentId", "instrumentID", "id")
-	mk, _ := Int(o, "marketId", "marketID")
 	return Instrument{
-		ID: id, MarketID: mk,
+		ID:     id,
 		Symbol: Str(o, "internalSymbolFull", "symbolFull", "symbol"),
 		Name:   Str(o, "displayname", "instrumentDisplayName", "displayName", "name"),
 		At:     time.Now(),
 	}
 }
 
-// SearchFields are requested from /market-data/search.
-const SearchFields = "instrumentId,internalSymbolFull,displayname,marketId"
+const (
+	// ExactSearchPath filters by exact symbol (internalSymbolFull). It has no free-text filter.
+	ExactSearchPath = "/market-data/search"
+	// TextSearchPath is the free-text instrument search; it takes only query and limit.
+	TextSearchPath = "/api/v2/market-data/instruments/search"
+	// TextSearchMaxLimit is the largest limit TextSearchPath accepts.
+	TextSearchMaxLimit = 50
+)
+
+// ExactSearchQuery looks one symbol up on ExactSearchPath.
+func ExactSearchQuery(symbol string) []KV {
+	return []KV{{"fields", "instrumentId,internalSymbolFull,displayname"}, {"internalSymbolFull", strings.ToUpper(symbol)}}
+}
+
+// TextSearchQuery searches TextSearchPath.
+func TextSearchQuery(text string, limit int) []KV {
+	return []KV{{"query", text}, {"limit", strconv.Itoa(limit)}}
+}
 
 // Resolve turns a symbol or numeric id into an instrument. Numeric input is
-// returned as-is (no network). Symbols hit the cache first, then the search API,
-// and the match must be exact on internalSymbolFull.
+// returned as-is (no network). Symbols hit the cache first, then the exact
+// lookup, then free-text search; either way only an exact symbol match counts.
 func (c *Client) Resolve(ctx context.Context, cache *SymbolCache, ref string) (Instrument, error) {
 	ref = strings.TrimSpace(ref)
 	if n, err := strconv.ParseInt(ref, 10, 64); err == nil {
@@ -134,18 +149,21 @@ func (c *Client) Resolve(ctx context.Context, cache *SymbolCache, ref string) (I
 	if in, ok := cache.Lookup(ref); ok {
 		return in, nil
 	}
-	attempts := [][]KV{
-		{{"fields", SearchFields}, {"internalSymbolFull", strings.ToUpper(ref)}},
-		{{"fields", SearchFields}, {"searchText", ref}, {"pageSize", "20"}},
+	attempts := []struct {
+		path string
+		q    []KV
+	}{
+		{ExactSearchPath, ExactSearchQuery(ref)},
+		{TextSearchPath, TextSearchQuery(ref, 20)},
 	}
 	var seen []Instrument
-	for _, q := range attempts {
-		v, _, err := c.Get(ctx, "/market-data/search", q...)
+	for _, at := range attempts {
+		v, _, err := c.Get(ctx, at.path, at.q...)
 		if err != nil {
 			return Instrument{}, err
 		}
 		for _, o := range FindArray(v) {
-			in := instrumentFrom(o)
+			in := InstrumentFrom(o)
 			if in.ID == 0 {
 				continue
 			}
@@ -198,7 +216,7 @@ func (c *Client) Names(ctx context.Context, cache *SymbolCache, ids []int64) map
 	var found []Instrument
 	for _, b := range bodies {
 		for _, o := range FindArray(b) {
-			in := instrumentFrom(o)
+			in := InstrumentFrom(o)
 			if in.ID != 0 && in.Symbol != "" {
 				found = append(found, in)
 				out[in.ID] = in.Symbol

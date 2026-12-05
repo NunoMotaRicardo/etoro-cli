@@ -37,8 +37,8 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 | `version [--check]` | version, commit, date, provider compatibility line; `--check` queries GitHub latest release |
 | `api <METHOD> <path> [-q k=v]... [--body JSON\|@file\|-]` | any route; path relative to `/api/v1` or a full `/api/vN/...`; commas literal; compact JSON out |
 | `routes [--search q] [--mutating] [--from file] [--snapshot] [--diff --against file\|url]` | committed route snapshot; diff vs MCP/OpenAPI/snapshot JSON |
-| `search <text> [--exact] [--page N]` | instruments: id, symbol, name, market |
-| `quote <SYMBOL\|id>...` | bid/ask/last/time; symbols resolved via search and cached |
+| `search <text> [--exact]` | free text: `GET /api/v2/market-data/instruments/search` (`query`; `limit` = `--limit`, default 10, above 50 exit 2): id, symbol, name, type, exchangeId. `--exact`: that symbol only, through `GET /api/v1/market-data/search?internalSymbolFull=`: id, symbol, name. No paging |
+| `quote <SYMBOL\|id>...` | bid/ask/last/time; symbols resolved (exact lookup, then free-text search; only an exact symbol match counts) and cached |
 | `instrument <SYMBOL\|id>` | scalar display fields |
 | `candles <SYMBOL\|id> [--interval 1m..1w\|API name] [--count N<=1000] [--dir asc\|desc]` | date open high low close volume, one row per candle of the nested response (`candles[].candles[]`) |
 | `closing-prices <SYMBOL\|id>...` | last daily, weekly and monthly close and date. The route takes no parameters: one request, filtered locally to the requested instruments. Ids without data: warning on stderr; none with data: exit 1 |

@@ -6,7 +6,7 @@ Global flags: `--real` `--profile <name>` (or `ETORO_PROFILE`; required once mor
 - `connect [--env demo|real]` interactive wizard (user runs it). `status [--check]`, `logout [--env]`, `env`, `version [--check]`.
 
 ## Market data
-- `search <text> [--exact] [--page N]`
+- `search <text> [--exact]` id, symbol, name, type, exchangeId; `--limit N` sets the result count (default 10, max 50; no paging). `--exact` looks up that symbol only: id, symbol, name
 - `quote <SYM|id>...` bid, ask, last, time
 - `instrument <SYM|id>`
 - `candles <SYM|id> [--interval 1m|5m|10m|15m|30m|1h|4h|1d|1w] [--count N<=1000] [--dir asc|desc]`

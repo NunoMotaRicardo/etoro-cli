@@ -12,52 +12,48 @@ import (
 
 func (a *App) cmdSearch() *cobra.Command {
 	var exact bool
-	var page int
 	c := &cobra.Command{
 		Use:   "search <text>",
 		Short: "Search instruments (--exact: exact symbol lookup)",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			size := 10
+			if a.fLimit > 0 {
+				size = a.fLimit
+			}
+			if !exact && size > etoro.TextSearchMaxLimit {
+				return fail(ExitUsage, "--limit for search must be at most %d", etoro.TextSearchMaxLimit)
+			}
 			cl, _, err := a.client()
 			if err != nil {
 				return err
 			}
 			text := strings.Join(args, " ")
-			q := []etoro.KV{{K: "fields", V: etoro.SearchFields}}
+			path, q := etoro.TextSearchPath, etoro.TextSearchQuery(text, size)
+			t := Table{Cols: []string{"id", "symbol", "name", "type", "exchangeId"}}
 			if exact {
-				q = append(q, etoro.KV{K: "internalSymbolFull", V: strings.ToUpper(text)})
-			} else {
-				q = append(q, etoro.KV{K: "searchText", V: text})
+				path, q = etoro.ExactSearchPath, append(etoro.ExactSearchQuery(text), etoro.KV{K: "pageSize", V: strconv.Itoa(size)})
+				t.Cols = t.Cols[:3] // the exact lookup returns neither type nor exchange
 			}
-			size := 10
-			if a.fLimit > 0 {
-				size = a.fLimit
-			}
-			q = append(q, etoro.KV{K: "pageSize", V: strconv.Itoa(size)}, etoro.KV{K: "pageNumber", V: strconv.Itoa(page)})
-			v, raw, err := cl.Get(cmd.Context(), "/market-data/search", q...)
+			v, raw, err := cl.Get(cmd.Context(), path, q...)
 			if err != nil {
 				return a.apiErr(err)
 			}
-			t := Table{Cols: []string{"id", "symbol", "name", "market"}}
 			var ins []etoro.Instrument
 			for _, o := range etoro.FindArray(v) {
-				in := etoro.Instrument{}
-				in.ID, _ = etoro.Int(o, "instrumentId", "instrumentID")
-				in.Symbol = etoro.Str(o, "internalSymbolFull", "symbolFull")
-				in.Name = etoro.Str(o, "displayname", "displayName")
-				in.MarketID, _ = etoro.Int(o, "marketId", "marketID")
+				in := etoro.InstrumentFrom(o)
 				if exact && !strings.EqualFold(in.Symbol, text) {
 					continue
 				}
 				ins = append(ins, in)
-				t.Rows = append(t.Rows, []any{in.ID, in.Symbol, in.Name, in.MarketID})
+				row := []any{in.ID, in.Symbol, in.Name, field(o, "type"), field(o, "exchangeId")}
+				t.Rows = append(t.Rows, row[:len(t.Cols)])
 			}
 			a.symbols().Put(ins...)
 			return a.emit(&Doc{Tables: []Table{t}, Raw: [][]byte{raw}})
 		},
 	}
-	c.Flags().BoolVar(&exact, "exact", false, "exact symbol match (internalSymbolFull)")
-	c.Flags().IntVar(&page, "page", 1, "page number")
+	c.Flags().BoolVar(&exact, "exact", false, "exact symbol match")
 	return c
 }
 
