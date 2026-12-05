@@ -49,7 +49,10 @@ func (a *App) cmdSearch() *cobra.Command {
 				row := []any{in.ID, in.Symbol, in.Name, field(o, "type"), field(o, "exchangeId")}
 				t.Rows = append(t.Rows, row[:len(t.Cols)])
 			}
-			a.symbols().Put(ins...)
+			// Trades resolve from the cache: free-text results must not feed it.
+			if exact {
+				a.symbols().Put(ins...)
+			}
 			return a.emit(&Doc{Tables: []Table{t}, Raw: [][]byte{raw}})
 		},
 	}

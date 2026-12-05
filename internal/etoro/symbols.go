@@ -135,6 +135,8 @@ func TextSearchQuery(text string, limit int) []KV {
 // Resolve turns a symbol or numeric id into an instrument. Numeric input is
 // returned as-is (no network). Symbols hit the cache first, then the exact
 // lookup, then free-text search; either way only an exact symbol match counts.
+// Trades resolve through here, so a free-text match must be the only
+// instrument with that symbol, and nothing else from free text is cached.
 func (c *Client) Resolve(ctx context.Context, cache *SymbolCache, ref string) (Instrument, error) {
 	ref = strings.TrimSpace(ref)
 	if n, err := strconv.ParseInt(ref, 10, 64); err == nil {
@@ -149,34 +151,46 @@ func (c *Client) Resolve(ctx context.Context, cache *SymbolCache, ref string) (I
 	if in, ok := cache.Lookup(ref); ok {
 		return in, nil
 	}
-	attempts := []struct {
-		path string
-		q    []KV
-	}{
-		{ExactSearchPath, ExactSearchQuery(ref)},
-		{TextSearchPath, TextSearchQuery(ref, 20)},
+	exact, err := c.instruments(ctx, ExactSearchPath, ExactSearchQuery(ref))
+	if err != nil {
+		return Instrument{}, err
 	}
-	var seen []Instrument
-	for _, at := range attempts {
-		v, _, err := c.Get(ctx, at.path, at.q...)
-		if err != nil {
-			return Instrument{}, err
-		}
-		for _, o := range FindArray(v) {
-			in := InstrumentFrom(o)
-			if in.ID == 0 {
-				continue
-			}
-			seen = append(seen, in)
-			if strings.EqualFold(in.Symbol, ref) {
-				cache.Put(seen...)
-				return in, nil
-			}
+	for i, in := range exact {
+		if strings.EqualFold(in.Symbol, ref) {
+			cache.Put(exact[:i+1]...)
+			return in, nil
 		}
 	}
-	cache.Put(seen...)
+	cache.Put(exact...)
+	// The provider's maximum, so that as few duplicates as possible stay unseen.
+	found, err := c.instruments(ctx, TextSearchPath, TextSearchQuery(ref, TextSearchMaxLimit))
+	if err != nil {
+		return Instrument{}, err
+	}
+	var matches []Instrument
+	ids := map[int64]bool{}
+	for _, in := range found {
+		if strings.EqualFold(in.Symbol, ref) && !ids[in.ID] {
+			ids[in.ID] = true
+			matches = append(matches, in)
+		}
+	}
+	if len(matches) == 1 {
+		cache.Put(matches[0])
+		return matches[0], nil
+	}
+	if len(matches) > 1 {
+		list := make([]string, len(matches))
+		for i, in := range matches {
+			list[i] = strconv.FormatInt(in.ID, 10)
+			if in.Name != "" {
+				list[i] += " (" + in.Name + ")"
+			}
+		}
+		return Instrument{}, fmt.Errorf("symbol %q is ambiguous: instrument ids %s; pass the numeric id", ref, strings.Join(list, ", "))
+	}
 	hint := ""
-	if len(seen) > 0 {
+	if seen := append(exact, found...); len(seen) > 0 {
 		var names []string
 		for i, in := range seen {
 			if i == 5 {
@@ -187,6 +201,21 @@ func (c *Client) Resolve(ctx context.Context, cache *SymbolCache, ref string) (I
 		hint = "; did you mean " + strings.Join(names, ", ") + "?"
 	}
 	return Instrument{}, fmt.Errorf("symbol %q not found%s (try `etoro-cli search %s`)", ref, hint, ref)
+}
+
+// instruments reads the instruments (those with an id) from a search route.
+func (c *Client) instruments(ctx context.Context, path string, q []KV) ([]Instrument, error) {
+	v, _, err := c.Get(ctx, path, q...)
+	if err != nil {
+		return nil, err
+	}
+	var out []Instrument
+	for _, o := range FindArray(v) {
+		if in := InstrumentFrom(o); in.ID != 0 {
+			out = append(out, in)
+		}
+	}
+	return out, nil
 }
 
 // Names returns id -> symbol for the ids, using the cache then /market-data/instruments.

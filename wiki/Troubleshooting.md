@@ -16,4 +16,5 @@
 | "... WAS created, but no user token was found" | Do not re-run. Check `etoro-cli subportfolios`, then delete what was created or issue a new token with `subportfolios token create`. |
 | keyring errors | No secret service: the CLI falls back to a 0600 file. Set `ETORO_NO_KEYRING=1` to skip the keyring. |
 | symbol not found | `etoro-cli search <text>` and use the exact symbol or the numeric id. |
+| symbol is ambiguous | Several instruments share it: pass the numeric id you mean, from the list in the message. |
 | Output looks outdated | `etoro-cli version --check`; `etoro-cli routes --search <word>` shows what the snapshot knows; use `api` for new routes. |

@@ -353,12 +353,57 @@ func TestResolveFallsBackToV2Search(t *testing.T) {
 		}
 		fmt.Fprint(w, `{"items":[]}`)
 	})
-	in, err := c.Resolve(context.Background(), NewSymbolCache(""), "brk.b")
+	cache := NewSymbolCache("")
+	in, err := c.Resolve(context.Background(), cache, "brk.b")
 	if err != nil || in.ID != 1002 || in.Symbol != "BRK.B" || in.Name != "Berkshire" {
 		t.Fatalf("%+v %v", in, err)
 	}
-	if len(r.rawURLs) != 2 || r.rawURLs[1] != "/api/v2/market-data/instruments/search?query=brk.b&limit=20" {
+	if len(r.rawURLs) != 2 || r.rawURLs[1] != "/api/v2/market-data/instruments/search?query=brk.b&limit=50" {
 		t.Fatalf("requests %v", r.rawURLs)
+	}
+	if got, ok := cache.Lookup("BRK.B"); !ok || got.ID != 1002 {
+		t.Fatalf("unique match not cached: %+v %v", got, ok)
+	}
+	if got, ok := cache.Lookup("BRK.B.X"); ok {
+		t.Fatalf("other v2 result cached: %+v", got)
+	}
+}
+
+func TestResolveV2AmbiguousSymbol(t *testing.T) {
+	c, _ := newClient(t, func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/api/v2/market-data/instruments/search" {
+			fmt.Fprint(w, `{"results":[{"instrumentId":11,"symbol":"DUP","displayName":"One"},{"instrumentId":7,"symbol":"OTHER"},{"instrumentId":22,"symbol":"dup","displayName":"Two"}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"items":[]}`)
+	})
+	cache := NewSymbolCache("")
+	in, err := c.Resolve(context.Background(), cache, "Dup")
+	if err == nil || in.ID != 0 {
+		t.Fatalf("%+v %v", in, err)
+	}
+	for _, want := range []string{"ambiguous", "11 (One)", "22 (Two)", "numeric id"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("missing %q in %v", want, err)
+		}
+	}
+	for _, sym := range []string{"DUP", "OTHER"} {
+		if got, ok := cache.Lookup(sym); ok {
+			t.Fatalf("cached after ambiguity: %+v", got)
+		}
+	}
+}
+
+func TestResolveV2RepeatedIDIsUnique(t *testing.T) {
+	c, _ := newClient(t, func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/api/v2/market-data/instruments/search" {
+			fmt.Fprint(w, `{"results":[{"instrumentId":11,"symbol":"DUP"},{"instrumentId":11,"symbol":"dup"}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"items":[]}`)
+	})
+	if in, err := c.Resolve(context.Background(), NewSymbolCache(""), "DUP"); err != nil || in.ID != 11 {
+		t.Fatalf("%+v %v", in, err)
 	}
 }
 

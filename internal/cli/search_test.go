@@ -40,15 +40,37 @@ func TestSearchFreeTextUsesV2(t *testing.T) {
 		strings.Join(strings.Fields(lines[1]), " ") != "1001 AAPL Apple Inc Stocks 4" {
 		t.Fatalf("output:\n%s", h.out.String())
 	}
-	// Results are cached for later symbol resolution.
-	before := len(h.reqs)
-	if c := h.run("quote", "APLE"); c != 0 {
-		t.Fatalf("exit %d %s", c, h.err.String())
-	}
-	for _, r := range h.reqs[before:] {
-		if strings.Contains(r, "search") {
-			t.Fatalf("cached symbol searched again: %v", r)
+	// Free-text results never feed the cache that trades resolve from.
+	for _, sym := range []string{"AAPL", "APLE"} {
+		if in, ok := h.app.symbols().Lookup(sym); ok {
+			t.Fatalf("free-text result cached: %+v", in)
 		}
+	}
+}
+
+func TestTradeRefusesAmbiguousSymbol(t *testing.T) {
+	h := newHarness(t, "demo", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/market-data/search":
+			fmt.Fprint(w, `{"items":[]}`)
+		case "/api/v2/market-data/instruments/search":
+			fmt.Fprint(w, `{"results":[{"instrumentId":11,"symbol":"DUP","displayName":"One"},{"instrumentId":22,"symbol":"dup","displayName":"Two"}]}`)
+		default:
+			baseHandler(w, r)
+		}
+	})
+	for _, args := range [][]string{
+		{"trade", "open", "DUP", "--buy", "--amount", "100", "--yes"},
+		{"order", "limit", "DUP", "--buy", "--rate", "5", "--amount", "100", "--yes"},
+	} {
+		c := h.run(args...)
+		msg := h.err.String()
+		if c != ExitError || !strings.Contains(msg, "ambiguous") || !strings.Contains(msg, "11") || !strings.Contains(msg, "22") {
+			t.Fatalf("%v: exit %d %s", args, c, msg)
+		}
+	}
+	if h.posts != 0 {
+		t.Fatalf("trade sent for an ambiguous symbol: %v", h.reqs)
 	}
 }
 
@@ -79,6 +101,9 @@ func TestSearchExact(t *testing.T) {
 	out := h.out.String()
 	if header(out) != "id symbol name" || !strings.Contains(out, "1001") || strings.Contains(out, "AAPL.X") {
 		t.Fatalf("output:\n%s", out)
+	}
+	if in, ok := h.app.symbols().Lookup("AAPL"); !ok || in.ID != 1001 {
+		t.Fatalf("exact result not cached: %+v %v", in, ok)
 	}
 }
 
