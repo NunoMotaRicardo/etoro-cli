@@ -213,7 +213,7 @@ func (a *App) cmdLogout() *cobra.Command {
 					fmt.Fprintf(a.Err, "warning: could not update the profile list: %v\n", err)
 				}
 			}
-			fmt.Fprintln(a.Out, "note: this only deletes local copies; delete the keys in the portal too (api-portal.etoro.com > Settings > Trading > API Key Management)")
+			fmt.Fprintln(a.Out, "note: this only deletes local copies; delete the keys in the portal too (eToro > Settings > Trading > API Key Management)")
 			return nil
 		},
 	}

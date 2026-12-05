@@ -185,14 +185,14 @@ func TestRealWithoutKeysAndEnvGuard(t *testing.T) {
 	if c := h.run("--real", "portfolio"); c != ExitAuth {
 		t.Fatalf("real keys missing: exit %d %s", c, h.err.String())
 	}
-	if c := h.run("api", "POST", "/trading/execution/market-open-orders/by-amount", "--body", "{}", "--yes"); c != ExitUsage || !strings.Contains(h.err.String(), "refusing") {
+	if c := h.run("api", "POST", "/api/v2/trading/execution/orders", "--body", "{}", "--yes"); c != ExitUsage || !strings.Contains(h.err.String(), "refusing") {
 		t.Fatalf("real path with demo env must be refused: %d %s", c, h.err.String())
 	}
 	if h.posts != 0 {
 		t.Fatal("refused call hit the server")
 	}
 	h2 := newHarness(t, "real", baseHandler)
-	if c := h2.run("api", "POST", "/trading/execution/demo/limit-orders", "--body", "{}", "--yes"); c != ExitUsage {
+	if c := h2.run("api", "POST", "/api/v2/trading/execution/demo/orders", "--body", "{}", "--yes"); c != ExitUsage {
 		t.Fatalf("demo path with real env: %d %s", c, h2.err.String())
 	}
 }
@@ -275,7 +275,7 @@ func TestConnectWizardDemo(t *testing.T) {
 		t.Fatalf("exit %d\n%s", c, h.err.String())
 	}
 	log := h.err.String()
-	for _, want := range []string{"api-portal.etoro.com", "Settings > Trading", "Create New Key", "shows the User Key ONCE", "classified as demo", "permission: read", "Rotate every 90 days", "Next steps"} {
+	for _, want := range []string{"api-portal.etoro.com", "Settings > Trading", "Create New Key", "Copy the User Key", "classified as demo", "permission: read", "Rotate every 90 days", "Next steps"} {
 		if !strings.Contains(log, want) {
 			t.Errorf("wizard output missing %q", want)
 		}

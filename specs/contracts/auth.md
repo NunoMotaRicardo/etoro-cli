@@ -19,8 +19,8 @@ Each account profile has two key slots, `demo` and `real`, each one key pair. A 
 
 ## connect flow (TTY only)
 1. Explain keys, environment and permission binding; recommend demo + Read.
-2. Walk the portal: https://api-portal.etoro.com, Settings > Trading > API Key Management > Create New Key > environment > permission > identity verification, with an Enter pause per step; offer to open the browser.
-3. Warn the User Key is shown once.
+2. Walk eToro following https://api-portal.etoro.com/core/getting-started/authentication: log in, Settings > Trading > API Key Management > Create New Key > name > environment (Demo or Real, one per key) > permissions (Read or Write) > optional IP whitelist and expiry > Generate Key > SMS verification, with an Enter pause per step; offer to open https://www.etoro.com.
+3. Say to copy the User Key, that the Public API Key is the application key, and that neither goes into a chat.
 4. Prompt for both keys with hidden input; trim whitespace; shape check (>= 16 chars, no whitespace/quotes, the two differ); 3 attempts.
 5. Verify: classify, then a demo read (`/trading/info/demo/pnl`) for demo keys. Mismatch with the chosen environment: explain, offer to store under the detected one, otherwise store nothing. 401/403/KYC/429 map to a fix.
 6. Detect permission (see above), store under the profile, report keyring or file.

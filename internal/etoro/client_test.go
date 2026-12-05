@@ -83,8 +83,8 @@ func TestEnvGuard(t *testing.T) {
 	}{
 		{"demo", "/trading/info/demo/pnl", false},
 		{"demo", "/trading/info/portfolio", true},
-		{"demo", "/trading/execution/market-open-orders/by-amount", true},
-		{"real", "/trading/execution/demo/limit-orders", true},
+		{"demo", "/api/v2/trading/execution/orders", true},
+		{"real", "/api/v2/trading/execution/demo/orders", true},
 		{"real", "/trading/info/trade/history", false},
 		{"demo", "/trading/info/trade/demo/history", false},
 		{"real", "/market-data/search", false},
@@ -168,7 +168,7 @@ func Test429RetryAfterOnRead(t *testing.T) {
 
 func Test429TradeBackoffAndLimit(t *testing.T) {
 	c, r := newClient(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(429) })
-	_, err := c.Do(context.Background(), Request{Method: "POST", Path: "/trading/execution/demo/limit-orders", Body: []byte(`{}`), Kind: KindTrade})
+	_, err := c.Do(context.Background(), Request{Method: "POST", Path: "/api/v2/trading/execution/demo/orders", Body: []byte(`{}`), Kind: KindTrade})
 	ae, ok := AsAPIError(err)
 	if !ok || ae.Status != 429 {
 		t.Fatalf("want 429 error, got %v", err)
@@ -196,7 +196,7 @@ func TestReadRetries5xxButTradeDoesNot(t *testing.T) {
 	if _, _, err := c.Get(context.Background(), "/me"); err != nil || reads != 3 {
 		t.Fatalf("reads=%d err=%v", reads, err)
 	}
-	_, err := c.Do(context.Background(), Request{Method: "POST", Path: "/trading/execution/demo/limit-orders", Kind: KindTrade})
+	_, err := c.Do(context.Background(), Request{Method: "POST", Path: "/api/v2/trading/execution/demo/orders", Kind: KindTrade})
 	if ae, ok := AsAPIError(err); !ok || ae.Status != 500 || ae.Message != "boom" {
 		t.Fatalf("5xx with a body is a plain error, got %v", err)
 	}
@@ -208,7 +208,7 @@ func TestTradeGapSpacing(t *testing.T) {
 	now := time.Unix(1000, 0)
 	c.Now = func() time.Time { return now }
 	for i := 0; i < 2; i++ {
-		if _, err := c.Do(context.Background(), Request{Method: "POST", Path: "/trading/execution/demo/limit-orders", Kind: KindTrade}); err != nil {
+		if _, err := c.Do(context.Background(), Request{Method: "POST", Path: "/api/v2/trading/execution/demo/orders", Kind: KindTrade}); err != nil {
 			t.Fatal(err)
 		}
 		now = now.Add(time.Second)
@@ -242,7 +242,7 @@ func tradeServer(t *testing.T, portfolio string) (*Client, *int32) {
 }
 
 func TestAmbiguousTradeFoundNotFoundUnknown(t *testing.T) {
-	req := Request{Method: "POST", Path: "/trading/execution/demo/market-open-orders/by-amount", Body: []byte(`{}`)}
+	req := Request{Method: "POST", Path: "/api/v2/trading/execution/demo/orders", Body: []byte(`{}`)}
 	// Landed: a new position for instrument 1001 (casing variant: instrumentID/positionID).
 	c, posts := tradeServer(t, `{"clientPortfolio":{"positions":[{"positionID":55,"instrumentID":1001,"isBuy":true}]}}`)
 	res, err := c.PlaceTrade(context.Background(), req, OpenMatcher(1001, true, map[string]bool{}, ""))
@@ -271,7 +271,7 @@ func TestUnparseable2xxIsAmbiguous(t *testing.T) {
 		}
 		fmt.Fprint(w, `{"clientPortfolio":{}}`)
 	})
-	res, err := c.PlaceTrade(context.Background(), Request{Method: "POST", Path: "/trading/execution/demo/limit-orders"}, OpenMatcher(1, true, map[string]bool{}, ""))
+	res, err := c.PlaceTrade(context.Background(), Request{Method: "POST", Path: "/api/v2/trading/execution/demo/orders"}, OpenMatcher(1, true, map[string]bool{}, ""))
 	if err != nil || res.Outcome != OutcomeNotFound {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -281,7 +281,7 @@ func TestPlacedExtractsOrderID(t *testing.T) {
 	c, _ := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, `{"orderForOpen":{"orderID":987,"statusID":1}}`)
 	})
-	res, err := c.PlaceTrade(context.Background(), Request{Method: "POST", Path: "/trading/execution/demo/limit-orders"}, nil)
+	res, err := c.PlaceTrade(context.Background(), Request{Method: "POST", Path: "/api/v2/trading/execution/demo/orders"}, nil)
 	if err != nil || res.Outcome != OutcomePlaced || res.ID != "987" {
 		t.Fatalf("%+v %v", res, err)
 	}

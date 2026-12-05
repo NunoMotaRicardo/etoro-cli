@@ -16,14 +16,18 @@ import (
 	"github.com/NunoMotaRicardo/etoro-cli/internal/secrets"
 )
 
-const portalURL = "https://api-portal.etoro.com"
+// Keys are created in eToro itself; guideURL documents the steps.
+const (
+	etoroURL = "https://www.etoro.com"
+	guideURL = "https://api-portal.etoro.com/core/getting-started/authentication"
+)
 
 func (a *App) cmdConnect() *cobra.Command {
 	var env string
 	c := &cobra.Command{
 		Use:   "connect",
 		Short: "Guided wizard: create an eToro API key, verify it and store it",
-		Long: `Walks you through creating an API key in the eToro portal, verifies it against
+		Long: `Walks you through creating an API key in eToro, verifies it against
 the API, classifies it (demo or real) and stores it in the OS keyring (or a 0600
 file). Run it yourself in a terminal: keys must never be pasted into a chat.
 Needs a TTY; in CI or agents set ETORO_API_KEY, ETORO_USER_KEY and ETORO_ENVIRONMENT.`,
@@ -94,9 +98,9 @@ func checkShape(label, v string) error {
 func (a *App) runConnect(cmd *cobra.Command, env string) error {
 	env = strings.ToLower(env)
 	a.say("\neToro API key setup\n===================")
-	a.say("An API key pair has two parts: a Public API Key and a User Key. Together they let")
-	a.say("this CLI act as you. Each pair is bound to ONE environment (Virtual/demo or Real)")
-	a.say("and ONE permission (Read or Write). Demo and real need separate pairs.")
+	a.say("The CLI needs two values: the Public API Key (the application key) and a User Key")
+	a.say("that you generate. Together they let this CLI act as you. A User Key works in ONE")
+	a.say("environment (Demo or Real) with Read or Write permission: demo and real need two.")
 	a.say("Recommended: start with demo + Read. Choose Write only if you want to trade.\n")
 	if env == "" {
 		env = a.ask("Which environment do you want to connect? [demo/real] (default demo): ")
@@ -117,31 +121,34 @@ func (a *App) runConnect(cmd *cobra.Command, env string) error {
 		}
 	}
 
-	a.say("\nStep 1/5  Create the key in the eToro portal")
-	if a.ask("Open "+portalURL+" in your browser now? [Y/n]: ") != "n" {
+	a.say("\nStep 1/5  Create the key in eToro")
+	if a.ask("Open "+etoroURL+" in your browser now? [Y/n]: ") != "n" {
 		if a.OpenURL != nil {
-			a.OpenURL(portalURL)
+			a.OpenURL(etoroURL)
 		} else {
-			openBrowser(portalURL)
+			openBrowser(etoroURL)
 		}
 	}
-	a.say("   URL: %s", portalURL)
-	a.say("   a. Log in with your eToro account.")
+	a.say("   Guide: %s", guideURL)
+	a.say("   a. Log in to eToro (%s).", etoroURL)
 	a.pause("done?")
-	a.say("   b. Open Settings > Trading, then API Key Management.")
+	a.say("   b. Open Settings > Trading and find API Key Management.")
 	a.pause("done?")
-	a.say("   c. Click Create New Key.")
+	a.say("   c. Click Create New Key and give it a name.")
 	a.pause("done?")
-	label := "Virtual (demo)"
+	label := "Demo"
 	if env == auth.Real {
 		label = "Real"
 	}
-	a.say("   d. Environment: choose %s. Permission: Read (Write only if you will trade).", label)
+	a.say("   d. Environment (Demo or Real, one environment per key): choose %s.", label)
+	a.say("      Permissions (Read or Write): Read, or Write only if you will trade.")
+	a.say("      Optional: an IP whitelist and an expiration date. Then click Generate Key.")
 	a.pause("done?")
-	a.say("   e. Complete the identity verification the portal asks for.")
+	a.say("   e. Enter the SMS verification code sent to your phone.")
 	a.pause("done?")
-	a.say("\nIMPORTANT: the portal shows the User Key ONCE. Copy BOTH the Public API Key and the")
-	a.say("User Key now (keep the page open until you have pasted them below).")
+	a.say("\nIMPORTANT: Copy the User Key from the Generated Keys list. You also need the")
+	a.say("Public API Key, which is the application key (not the key you just generated).")
+	a.say("Keep both private: paste them only into the hidden prompts below, never into a chat.")
 	a.pause("both keys copied?")
 
 	for attempt := 1; attempt <= 3; attempt++ {
