@@ -40,8 +40,8 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 | `search <text> [--exact] [--page N]` | instruments: id, symbol, name, market |
 | `quote <SYMBOL\|id>...` | bid/ask/last/time; symbols resolved via search and cached |
 | `instrument <SYMBOL\|id>` | scalar display fields |
-| `candles <SYMBOL\|id> [--interval 1m..1w\|API name] [--count N<=1000] [--dir asc\|desc]` | date open high low close volume |
-| `closing-prices <SYMBOL\|id>...` | historical closes |
+| `candles <SYMBOL\|id> [--interval 1m..1w\|API name] [--count N<=1000] [--dir asc\|desc]` | date open high low close volume, one row per candle of the nested response (`candles[].candles[]`) |
+| `closing-prices <SYMBOL\|id>...` | last daily, weekly and monthly close and date. The route takes no parameters: one request, filtered locally to the requested instruments. Ids without data: warning on stderr; none with data: exit 1 |
 | `portfolio` / `pnl` | credit, unrealized PnL, positions, pending orders (open/limit/close); `pnl` adds per-position PnL |
 | `history --since YYYY-MM-DD [--page N --page-size N]` | trade history; the real endpoint needs a real key (clear message on `InsufficientPermissions`) |
 | `trade open <SYM\|id> --buy\|--sell (--amount N\|--units N) [--leverage N] [--sl R] [--tp R] [--tsl]` | market open; leverage default 1; SL/TP only if given |
@@ -53,7 +53,14 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 | `people <username>...` | profiles/CIDs |
 | `investors search [--period P --sort S --popular -q k=v]`, `investor <user> gain\|portfolio\|tradeinfo` | popular investors |
 | `curated-lists`, `recommendations [n]` | lists |
-| `subportfolios [list]`, `create ...`, `delete <id>`, `token create\|delete ...` | agent portfolios (`/agent-portfolios`; v2 create). Token secret only via `--token-file` or `--show-token` |
+| `subportfolios [list]`, `create ...`, `delete <id>`, `token create\|delete ...` | agent portfolios (`/agent-portfolios`; v2 create). Token secret only via `--token-file` or `--show-token` (see below) |
+
+## One-time user tokens
+`subportfolios create` reads the secret from `userTokens[0].userToken`, `token create` from the top-level `userToken`.
+- One of `--token-file` or `--show-token` is required; `--token-file` wins when both are given and the write succeeds. The secret is never printed without `--show-token`.
+- A `--token-file` that cannot be written is refused before anything is sent (exit 2).
+- Successful create without a token in the response: exit 1, stating that it WAS created (with the ids returned) and must not be re-run; `--show-token` prints the response.
+- Token file write failing after the create: exit 1, stating that it WAS created. With `--show-token` the response is printed; otherwise the secret goes to a new 0600 `recovered-token-*` file in the config directory, whose path is shown. If that fails too, the message says the secret is lost and to delete the token and issue a new one.
 
 ## Trade handling (at-most-once)
 - Trade POST/DELETE under `/trading/execution/` is sent once. Retried only on 429 (waits 15, 30, 60 s, max 3). Calls are spaced at least 3 s apart (persisted across processes).

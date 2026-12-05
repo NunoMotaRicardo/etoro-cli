@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -385,22 +387,112 @@ func scopes(in []string) ([]string, error) {
 	return out, nil
 }
 
-// emitToken prints a created user token secret only to a 0600 file or when asked.
-func (a *App) emitToken(v any, raw []byte, tokenFile string, show bool) error {
-	secret := etoro.DeepStr(v, "userToken")
-	if secret != "" && tokenFile != "" {
-		if err := os.WriteFile(tokenFile, []byte(secret+"\n"), 0o600); err != nil {
-			return fail(ExitError, "created, but could not write the token file: %v (the secret is shown once; delete this sub-portfolio/token and retry)", err)
+// tokenObject returns the object holding the one-time secret: the response itself
+// (token create) or the first entry of userTokens (portfolio create).
+func tokenObject(v any) map[string]any {
+	m, _ := v.(map[string]any)
+	if l := etoro.Arr(m, "userTokens"); len(l) > 0 {
+		return l[0]
+	}
+	return m
+}
+
+// createdIDs names what a create response says now exists (ids are not secrets).
+func createdIDs(v any) string {
+	m, _ := v.(map[string]any)
+	var s []string
+	if id := etoro.Str(m, "agentPortfolioId"); id != "" {
+		s = append(s, "agentPortfolioId "+id)
+	}
+	if id := etoro.Str(tokenObject(v), "userTokenId"); id != "" {
+		s = append(s, "userTokenId "+id)
+	}
+	if len(s) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(s, ", ") + ")"
+}
+
+// probeTokenFile checks that the token file can be written before anything is
+// created, leaving the filesystem as it found it.
+func probeTokenFile(path string) error {
+	if path == "" {
+		return nil
+	}
+	st, err := os.Stat(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		var f *os.File
+		if f, err = os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600); err == nil {
+			f.Close()
+			err = os.Remove(path)
 		}
+	case err == nil && st.IsDir():
+		err = fmt.Errorf("%s is a directory", path)
+	case err == nil && st.Mode().IsRegular():
+		var f *os.File
+		if f, err = os.OpenFile(path, os.O_WRONLY, 0); err == nil {
+			err = f.Close()
+		}
+	}
+	if err != nil {
+		return fail(ExitUsage, "cannot write --token-file: %v; nothing was sent", err)
+	}
+	return nil
+}
+
+// recoverToken saves a secret that could not be written where the user asked to
+// a new 0600 file next to the credentials file.
+func (a *App) recoverToken(secret string) (string, error) {
+	dir := filepath.Dir(a.Paths.CredentialsFile())
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(dir, "recovered-token-*")
+	if err != nil {
+		return "", err
+	}
+	_, werr := f.WriteString(secret + "\n")
+	if err := errors.Join(werr, f.Close()); err != nil {
+		_ = os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
+}
+
+// emitToken delivers a created user token secret: to a 0600 file, or to stdout
+// only with --show-token. It never reports success without having delivered it.
+func (a *App) emitToken(what string, v any, raw []byte, tokenFile string, show bool) error {
+	created := "the " + what + " WAS created" + createdIDs(v)
+	secret, _ := field(tokenObject(v), "userToken").(string)
+	if secret == "" {
+		if show {
+			if err := a.printBody(raw); err != nil {
+				return err
+			}
+		}
+		return fail(ExitError, "%s, but no user token was found in the response, so none was saved; do not re-run (it would create another): check `etoro-cli subportfolios`, then delete it or issue a new token with `etoro-cli subportfolios token create`", created)
+	}
+	if tokenFile == "" {
+		fmt.Fprintln(a.Err, "warning: the user token below is shown only once; store it safely")
+		return a.printBody(raw)
+	}
+	werr := os.WriteFile(tokenFile, []byte(secret+"\n"), 0o600)
+	if werr == nil {
 		fmt.Fprintf(a.Out, "ok: token written to %s (0600); it is shown only once\n", tokenFile)
 		return nil
 	}
 	if show {
-		fmt.Fprintln(a.Err, "warning: the user token below is shown only once; store it safely")
-		return a.printBody(raw)
+		if err := a.printBody(raw); err != nil {
+			return err
+		}
+		return fail(ExitError, "%s, but writing the token file failed: %v; the token is printed on stdout (--show-token), store it now; do not re-run", created, werr)
 	}
-	fmt.Fprintln(a.Out, "ok: created")
-	return nil
+	path, rerr := a.recoverToken(secret)
+	if rerr != nil {
+		return fail(ExitError, "%s, but writing the token file failed: %v; saving a recovery copy failed too: %v; the token secret is lost. Do not re-run the same command: delete that token (`etoro-cli subportfolios token delete`) and issue a new one with `etoro-cli subportfolios token create`", created, werr, rerr)
+	}
+	return fail(ExitError, "%s, but writing the token file failed: %v; the token was saved to %s (0600) instead: move it where you need it; do not re-run", created, werr, path)
 }
 
 func (a *App) cmdSubportfolios() *cobra.Command {
@@ -433,6 +525,9 @@ func (a *App) cmdSubportfolios() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if err := probeTokenFile(tokenFile); err != nil {
+				return err
+			}
 			body := map[string]any{"investmentAmountInUsd": amount, "agentPortfolioName": name, "userTokenName": tokenName, "scopeNames": names}
 			if desc != "" {
 				body["agentPortfolioDescription"] = desc
@@ -442,7 +537,7 @@ func (a *App) cmdSubportfolios() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.emitToken(v, raw, tokenFile, show)
+			return a.emitToken("sub-portfolio and its token", v, raw, tokenFile, show)
 		},
 	}
 	f := create.Flags()
@@ -482,12 +577,15 @@ func (a *App) cmdSubportfolios() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if err := probeTokenFile(tf); err != nil {
+				return err
+			}
 			v, raw, err := a.write(cmd, "POST", "/api/v2/agent-portfolios/"+args[0]+"/user-tokens", nil,
 				map[string]any{"userTokenName": tn, "scopeNames": names}, fmt.Sprintf("create token %q on agent portfolio %s, scopes %s", tn, args[0], strings.Join(tsc, ",")))
 			if err != nil {
 				return err
 			}
-			return a.emitToken(v, raw, tf, tshow)
+			return a.emitToken("user token", v, raw, tf, tshow)
 		},
 	}
 	tcreate.Flags().StringVar(&tn, "token-name", "", "token name")

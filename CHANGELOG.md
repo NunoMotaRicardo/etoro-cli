@@ -7,6 +7,11 @@ change to a flag or exit code bumps the minor version and is marked **BREAKING**
 
 ## [Unreleased]
 
+### Fixed
+- `subportfolios create` no longer loses the one-time user token: it is read from `userTokens[0].userToken`, and `--token-file` previously reported `ok: created` while writing nothing. A successful create whose response has no token now exits 1 and says what was created; an unwritable `--token-file` is refused before anything is sent (exit 2); if writing fails after the create, the token is saved to a new 0600 `recovered-token-*` file in the config directory (or printed only with `--show-token`). The same applies to `subportfolios token create`.
+- `candles` no longer prints one empty row: the candles nested in the response are listed, and `--json`, `--fields` and `--limit` apply to them.
+- `closing-prices` no longer lists every instrument: it makes one request without parameters (the endpoint accepts none), keeps the requested ids and shows `id symbol daily dailyDate weekly weeklyDate monthly monthlyDate`. Ids with no data are reported on stderr (exit 1 if none has data).
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
