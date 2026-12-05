@@ -47,14 +47,31 @@ func (c *Client) PlaceOrder(ctx context.Context, body []byte, fallback Matcher) 
 	return TradeResult{Outcome: OutcomePlaced, Resp: resp, ID: id, Ref: ref}, nil
 }
 
+// missingOrder handles a lookup that knows no such order. eToro may not have
+// indexed a just-sent order yet, so this never proves it did not land: only a
+// portfolio match settles it, anything else stays unknown.
+func (c *Client) missingOrder(ctx context.Context, res TradeResult, fallback Matcher) TradeResult {
+	res.Detail = "orders:lookup knows no such order (it may not be indexed yet)"
+	if fallback == nil {
+		return res
+	}
+	f := c.reconcile(ctx, res.Cause, fallback)
+	if f.Outcome != OutcomeFound {
+		res.Detail += "; portfolio: " + f.Detail
+		return res
+	}
+	f.Ref = res.Ref
+	f.Detail = "orders:lookup knows no such order; portfolio: " + f.Detail
+	return f
+}
+
 func (c *Client) reconcileOrder(ctx context.Context, cause, ref string, fallback Matcher) TradeResult {
 	res := TradeResult{Outcome: OutcomeUnknown, Cause: cause, Ref: ref}
 	c.Sleep(c.ReconcileWait)
 	v, raw, err := c.Get(ctx, c.LookupPath(), KV{"referenceId", ref})
 	switch ae, isAPI := AsAPIError(err); {
 	case isAPI && ae.Status == http.StatusNotFound, err != nil && raw != nil && len(bytes.TrimSpace(raw)) == 0:
-		res.Outcome, res.Detail = OutcomeNotFound, "orders:lookup knows no such order"
-		return res
+		return c.missingOrder(ctx, res, fallback)
 	case err != nil:
 		if fallback == nil {
 			res.Detail = "orders:lookup failed: " + err.Error()
@@ -66,8 +83,7 @@ func (c *Client) reconcileOrder(ctx context.Context, cause, ref string, fallback
 		return f
 	}
 	if emptyJSON(v) {
-		res.Outcome, res.Detail = OutcomeNotFound, "orders:lookup knows no such order"
-		return res
+		return c.missingOrder(ctx, res, fallback)
 	}
 	m, _ := v.(map[string]any)
 	res.ID = Str(m, "orderId")
