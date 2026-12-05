@@ -27,7 +27,7 @@ Global flags: `--real` `--profile <name>` (or `ETORO_PROFILE`; required once mor
 ## Social and lists
 - `watchlists`, `watchlists show <id>`, `create <name>`, `rename <id> <name>`, `delete <id>`, `items add|remove <id> <SYM|id>... [--type Instrument|Person]`
 - `people <username>...`, `investors search [--period P --sort S --popular -q key=value]`, `investor <username> gain|portfolio|tradeinfo`
-- `curated-lists`, `recommendations [n]`
+- `curated-lists`, `recommendations [n]` (n up to 100)
 - `subportfolios [list]`, `create --name N --amount USD --token-name T --scope demo:read|... (--token-file F|--show-token)` (real only: moves money, sent once, exit 5 if unclear, never re-run), `delete <id>`, `token create|delete`
   - The user token is returned once; prefer `--token-file` (`--show-token` would put the secret in the chat). If create exits 1 saying something WAS created, never re-run it: relay the message to the user (do not read a `recovered-token-*` file).
 
