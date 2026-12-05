@@ -7,6 +7,8 @@ change to a flag or exit code bumps the minor version and is marked **BREAKING**
 
 ## [Unreleased]
 
+Not verified against the live eToro API: the new order, cancel and search calls follow the public OpenAPI v1.441.0 and are tested against fakes only. The planned demo-account test was skipped for this release.
+
 ### Added
 - `routes --deprecated <file|url>` merges eToro's deprecated OpenAPI file into `--diff --against` or `--from`; `routes --from` also takes a URL. `routes --help` and the `--diff` error name eToro's public OpenAPI URLs.
 

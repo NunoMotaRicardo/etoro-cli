@@ -9,7 +9,7 @@ The eToro Public API state this version of etoro-cli was last verified against. 
 | Verified on | 2026-12-05 (route list against the public OpenAPI; no live API calls) |
 | Route snapshot | `specs/provider/routes-snapshot.json`, 159 routes (15 deprecated, 8 unlisted), hash `fa17f7559991` |
 | Source of snapshot | public OpenAPI: [openapi.json](https://api-portal.etoro.com/api-reference/openapi.json) (136 routes) and [deprecated-openapi.json](https://api-portal.etoro.com/api-reference/deprecated-openapi.json) (15); 8 kept from the 2026-11-13 eToro MCP `get-all-routes` snapshot (v1.415.0) |
-| etoro-cli version | 0.3.0 plus the Unreleased changes |
+| etoro-cli version | 0.5.0 (released without the planned demo-account test) |
 
 ## Known differences from the older REST notes
 - Agent portfolios live under `/agent-portfolios` (v2 create/token routes take `scopeNames`); the earlier `/sub-portfolios` notes are outdated. The CLI command is `subportfolios` (alias `agent-portfolios`).
