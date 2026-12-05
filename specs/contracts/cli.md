@@ -25,7 +25,7 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 | 5 | ambiguous trade outcome, still unknown after reconciliation: never resend |
 
 ## State-changing commands
-`trade open|close`, `order limit|cancel`, `watchlists create|rename|delete|items add|remove`, `feed post`, `subportfolios create|delete|token create|delete`, and `api` with any method other than GET (except read-only POST routes in the snapshot). Without `--yes`: nothing is sent, one line on stderr `error: confirmation required: [env] <summary>; re-run with --yes to execute`, exit 4. With `--yes` on real in an interactive terminal the summary is shown and the user must type `yes`.
+`trade open|close`, `order limit|cancel`, `watchlists create|rename|delete|items add|remove`, `subportfolios create|delete|token create|delete`, and `api` with any method other than GET (except read-only POST routes in the snapshot). Without `--yes`: nothing is sent, one line on stderr `error: confirmation required: [env] <summary>; re-run with --yes to execute`, exit 4. With `--yes` on real in an interactive terminal the summary is shown and the user must type `yes`.
 
 ## Commands
 | Command | Behaviour |
@@ -49,7 +49,6 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 | `order limit <SYM\|id> --buy\|--sell --rate R (--amount\|--units) ...` | market-if-touched order |
 | `order cancel <orderId> --kind open\|close\|limit` | cancel pending order |
 | `watchlists`, `watchlists show <id>`, `create <name>`, `rename <id> <name>`, `delete <id>`, `items add\|remove <id> <SYM\|id>... [--type Instrument\|Person]` | watchlists |
-| `feed instrument <SYM> \| --market-id N`, `feed user <username\|id>`, `feed post <text>` | feeds (post is public; text echoed) |
 | `people <username>...` | profiles/CIDs |
 | `investors search [--period P --sort S --popular -q k=v]`, `investor <user> gain\|portfolio\|tradeinfo` | popular investors |
 | `curated-lists`, `recommendations [n]` | lists |

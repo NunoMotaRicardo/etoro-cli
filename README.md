@@ -2,7 +2,7 @@
 
 A Go CLI and Agent Skill that proxy the eToro Public REST API with compact, token-lean output. Demo-first and hard to misuse: state changes need `--yes`, real needs `--real` plus a stored real key pair, and trades are never resent after an unclear answer.
 
-- **Curated commands** for market data, portfolio, PnL, trading, watchlists, feeds, investors, and sub-portfolios.
+- **Curated commands** for market data, portfolio, PnL, trading, watchlists, investors, and sub-portfolios.
 - **Generic escape hatch**: `etoro-cli routes` lists the API route snapshot; `etoro-cli api <METHOD> <path>` reaches any route.
 - **Token-lean output**: compact text by default; `--json`, `--raw`, `--fields`, `--limit` on request.
 - **Safety gates**: demo environment by default; `--yes` required on every state change (exit 4); at-most-once trades with portfolio reconciliation (exit 5 if unknown).

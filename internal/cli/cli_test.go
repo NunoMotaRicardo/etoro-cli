@@ -151,7 +151,7 @@ func TestConfirmationGateExit4(t *testing.T) {
 		t.Fatal("nothing may be sent without --yes")
 	}
 	for _, args := range [][]string{
-		{"order", "cancel", "5", "--kind", "limit"}, {"watchlists", "create", "x"}, {"feed", "post", "hello"},
+		{"order", "cancel", "5", "--kind", "limit"}, {"watchlists", "create", "x"},
 		{"api", "POST", "/watchlists", "-q", "name=a"}, {"trade", "close", "777"},
 	} {
 		if c := h.run(args...); c != ExitConfirm {
@@ -161,9 +161,18 @@ func TestConfirmationGateExit4(t *testing.T) {
 	if h.posts != 0 {
 		t.Fatalf("writes sent without --yes: %v", h.reqs)
 	}
-	h.run("feed", "post", "hello world")
+	h.run("watchlists", "create", "hello world")
 	if !strings.Contains(h.err.String(), "hello world") {
-		t.Fatal("post text must be echoed")
+		t.Fatal("the name must be echoed in the confirmation")
+	}
+}
+
+func TestFeedCommandsRemoved(t *testing.T) {
+	h := newHarness(t, "demo", baseHandler)
+	for _, args := range [][]string{{"feed", "post", "x", "--yes"}, {"feed", "instrument", "AAPL"}, {"feed", "user", "bob"}} {
+		if c := h.run(args...); c != ExitUsage || len(h.reqs) != 0 {
+			t.Errorf("%v: exit %d reqs=%v", args, c, h.reqs)
+		}
 	}
 }
 
