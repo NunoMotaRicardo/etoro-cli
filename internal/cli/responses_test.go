@@ -48,7 +48,7 @@ func noSecret(t *testing.T, h *harness) {
 
 func TestSubportfolioTokenWrittenToFile(t *testing.T) {
 	for name, args := range tokenCommands {
-		h := newHarness(t, "demo", baseHandler)
+		h := newHarness(t, "real", baseHandler)
 		f := filepath.Join(t.TempDir(), "token")
 		if c := h.run(args("--yes", "--token-file", f)...); c != 0 {
 			t.Fatalf("%s: exit %d %s", name, c, h.err.String())
@@ -71,7 +71,7 @@ func TestSubportfolioCreateWithoutTokenFailsLoudly(t *testing.T) {
 	for _, body := range []string{`{"agentPortfolioId":"ap-1","userTokens":[]}`, `{"agentPortfolioId":"ap-1"}`, `not json`, ``} {
 		for name, args := range tokenCommands {
 			for _, show := range []bool{false, true} {
-				h := newHarness(t, "demo", func(w http.ResponseWriter, r *http.Request) {
+				h := newHarness(t, "real", func(w http.ResponseWriter, r *http.Request) {
 					w.WriteHeader(http.StatusCreated)
 					fmt.Fprint(w, body)
 				})
@@ -82,6 +82,12 @@ func TestSubportfolioCreateWithoutTokenFailsLoudly(t *testing.T) {
 				}
 				c := h.run(args(extra...)...)
 				msg := h.err.String()
+				if name == "create" && body == "not json" { // unparseable 2xx on a money call is ambiguous
+					if c != ExitAmbiguous || !strings.Contains(msg, "MAY exist") || h.posts != 1 {
+						t.Fatalf("ambiguous create: exit %d posts=%d %s", c, h.posts, msg)
+					}
+					continue
+				}
 				if c != ExitError || !strings.Contains(msg, "WAS created") || !strings.Contains(msg, "do not re-run") {
 					t.Fatalf("%s %q show=%v: exit %d out=%s err=%s", name, body, show, c, h.out.String(), msg)
 				}
@@ -99,7 +105,7 @@ func TestSubportfolioCreateWithoutTokenFailsLoudly(t *testing.T) {
 func TestSubportfolioUnwritableTokenFileSendsNothing(t *testing.T) {
 	for _, f := range []string{filepath.Join(t.TempDir(), "missing", "token"), t.TempDir()} {
 		for name, args := range tokenCommands {
-			h := newHarness(t, "demo", baseHandler)
+			h := newHarness(t, "real", baseHandler)
 			if c := h.run(args("--yes", "--token-file", f)...); c != ExitUsage || h.posts != 0 || !strings.Contains(h.err.String(), "nothing was sent") {
 				t.Fatalf("%s %s: exit %d posts=%d %s", name, f, c, h.posts, h.err.String())
 			}
@@ -108,7 +114,7 @@ func TestSubportfolioUnwritableTokenFileSendsNothing(t *testing.T) {
 }
 
 func TestSubportfolioTokenFileProbeLeavesFilesAlone(t *testing.T) {
-	h := newHarness(t, "demo", baseHandler)
+	h := newHarness(t, "real", baseHandler)
 	dir := t.TempDir()
 	existing, fresh := filepath.Join(dir, "old"), filepath.Join(dir, "new")
 	if err := os.WriteFile(existing, []byte("keep"), 0o600); err != nil {
@@ -134,7 +140,7 @@ func TestSubportfolioTokenWriteFailureKeepsSecret(t *testing.T) {
 		if err := os.Mkdir(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		h := newHarness(t, "demo", func(w http.ResponseWriter, r *http.Request) {
+		h := newHarness(t, "real", func(w http.ResponseWriter, r *http.Request) {
 			_ = os.RemoveAll(dir)
 			baseHandler(w, r)
 		})
@@ -180,7 +186,7 @@ func TestSubportfolioTokenWriteFailureKeepsSecret(t *testing.T) {
 }
 
 func TestCandlesFlattensNestedShape(t *testing.T) {
-	h := newHarness(t, "demo", baseHandler)
+	h := newHarness(t, "real", baseHandler)
 	if c := h.run("candles", "AAPL"); c != 0 {
 		t.Fatalf("exit %d %s", c, h.err.String())
 	}
@@ -197,7 +203,7 @@ func TestCandlesFlattensNestedShape(t *testing.T) {
 	if c := h.run("candles", "AAPL", "--raw"); c != 0 || strings.TrimSpace(h.out.String()) != candlesJSON {
 		t.Fatalf("raw: %s", h.out.String())
 	}
-	empty := newHarness(t, "demo", func(w http.ResponseWriter, r *http.Request) {
+	empty := newHarness(t, "real", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"interval":"OneDay","candles":[{"instrumentId":1001,"candles":[]}]}`)
 	})
 	if c := empty.run("candles", "1001", "--json"); c != 0 || strings.TrimSpace(empty.out.String()) != "[]" {
@@ -206,7 +212,7 @@ func TestCandlesFlattensNestedShape(t *testing.T) {
 }
 
 func TestClosingPricesFiltersLocally(t *testing.T) {
-	h := newHarness(t, "demo", baseHandler)
+	h := newHarness(t, "real", baseHandler)
 	if c := h.run("closing-prices", "AAPL"); c != 0 {
 		t.Fatalf("exit %d %s", c, h.err.String())
 	}
@@ -249,7 +255,7 @@ func TestClosingPricesFiltersLocally(t *testing.T) {
 
 func TestSubportfolioTokenFileForcedTo0600(t *testing.T) {
 	for name, args := range tokenCommands {
-		h := newHarness(t, "demo", baseHandler)
+		h := newHarness(t, "real", baseHandler)
 		f := filepath.Join(t.TempDir(), "token")
 		if err := os.WriteFile(f, []byte("old contents that are longer than the token\n"), 0o644); err != nil {
 			t.Fatal(err)
@@ -284,7 +290,7 @@ func TestSubportfolioUnsafeIDsRejectedBeforeAnyRequest(t *testing.T) {
 	}
 	for name, mk := range cmds {
 		for _, id := range bad {
-			h := newHarness(t, "demo", baseHandler)
+			h := newHarness(t, "real", baseHandler)
 			if c := h.run(mk(id)...); c != ExitUsage || len(h.reqs) != 0 {
 				t.Errorf("%s %q: exit %d reqs=%v err=%s", name, id, c, h.reqs, h.err.String())
 			}
@@ -292,7 +298,7 @@ func TestSubportfolioUnsafeIDsRejectedBeforeAnyRequest(t *testing.T) {
 	}
 	// Real id formats (UUID, number) pass and are sent as one path segment.
 	for _, id := range []string{"0b1c2d3e-aaaa-4bbb-8ccc-123456789abc", "12345"} {
-		h := newHarness(t, "demo", baseHandler)
+		h := newHarness(t, "real", baseHandler)
 		if c := h.run("subportfolios", "delete", id, "--yes"); c != 0 || len(h.reqs) != 1 || h.reqs[0] != "DELETE /api/v1/agent-portfolios/"+id {
 			t.Errorf("%s: exit %d %v %s", id, c, h.reqs, h.err.String())
 		}

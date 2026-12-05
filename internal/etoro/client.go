@@ -119,6 +119,51 @@ func IsTradePath(p string) bool {
 	return strings.Contains(p, "/trading/execution/") || strings.Contains(p, "/trading/copy")
 }
 
+// IsMoneyPath is true for the POST routes outside /trading/ that move real money:
+// internal transfers, sub-account transfers and agent-portfolio creation (its
+// amount is deducted from the caller's real balance). Reads of the same
+// resources are not money paths.
+func IsMoneyPath(method, p string) bool {
+	if !strings.EqualFold(method, http.MethodPost) {
+		return false
+	}
+	p = strings.ToLower(strings.TrimRight(p, "/"))
+	if strings.HasPrefix(p, "/api/v") {
+		if i := strings.Index(p[len("/api/"):], "/"); i >= 0 {
+			p = p[len("/api/")+i:]
+		}
+	}
+	switch p {
+	case "/money/transfers", "/sub-accounts/etoro-trading/money-transfers", "/agent-portfolios":
+		return true
+	}
+	return false
+}
+
+// IsTradeCall is true for requests that need at-most-once handling: trade and
+// copy-trading writes, money-moving POSTs and position edits (PATCH).
+func IsTradeCall(method, p string) bool {
+	if strings.EqualFold(method, http.MethodGet) {
+		return false
+	}
+	if IsTradePath(p) || IsMoneyPath(method, p) {
+		return true
+	}
+	return strings.EqualFold(method, http.MethodPatch) &&
+		(strings.Contains(p, "/trading/positions/") || strings.Contains(p, "/trading/demo/positions/"))
+}
+
+// RequestEnv is PathEnv for a request: money-moving POSTs are real-only.
+func RequestEnv(method, p string) string {
+	if e := PathEnv(p); e != "" {
+		return e
+	}
+	if IsMoneyPath(method, p) {
+		return "real"
+	}
+	return ""
+}
+
 func escape(s string) string {
 	// eToro rejects %2C in array params: keep commas literal.
 	return strings.ReplaceAll(url.QueryEscape(s), "%2C", ",")
@@ -144,12 +189,12 @@ func NewRequestID() string {
 
 func cryptoRead(b []byte) (int, error) { return crand.Read(b) }
 
-func (c *Client) guard(path string) error {
+func (c *Client) guard(method, path string) error {
 	if c.NoGuard || c.Env == "" {
 		return nil
 	}
-	if pe := PathEnv(path); pe != "" && pe != c.Env {
-		return &EnvMismatchError{Path: path, PathEnv: pe, Env: c.Env}
+	if pe := RequestEnv(method, path); pe != "" && pe != c.Env {
+		return &EnvMismatchError{Path: path, PathEnv: pe, Env: c.Env, Money: PathEnv(path) == ""}
 	}
 	return nil
 }
@@ -250,7 +295,7 @@ func readBackoff(attempt int) time.Duration {
 // Trade requests that may have been processed return *AmbiguousError.
 func (c *Client) Do(ctx context.Context, r Request) (*Response, error) {
 	path := NormalizePath(r.Path)
-	if err := c.guard(path); err != nil {
+	if err := c.guard(r.Method, path); err != nil {
 		return nil, err
 	}
 	if r.Kind == KindTrade {
@@ -365,5 +410,5 @@ func (c *Client) GetIDs(ctx context.Context, path, idKey string, ids []int64, ex
 	return bodies, raws, nil
 }
 
-// GuardPath applies the environment guard to an already normalized path.
-func (c *Client) GuardPath(p string) error { return c.guard(p) }
+// GuardRequest applies the environment guard to a method and an already normalized path.
+func (c *Client) GuardRequest(method, p string) error { return c.guard(method, p) }

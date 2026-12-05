@@ -5,7 +5,7 @@ Binary `etoro-cli`. Global flags (all commands): `--real`, `--profile NAME`, `--
 ## Environment and credentials
 - Active environment: `--real` or `ETORO_ENVIRONMENT=real` selects real; otherwise **demo**.
 - Credentials: `ETORO_API_KEY` + `ETORO_USER_KEY` (labelled by `ETORO_ENVIRONMENT`, default: the active environment) override the stored pair; otherwise the stored pair for the active environment. None: exit 3.
-- Environment guard: a path with a `demo` segment under a real environment, or a `/trading/` path without one under demo, is refused before sending (exit 2).
+- Environment guard: a path with a `demo` segment under a real environment, or a `/trading/` path without one under demo, is refused before sending (exit 2). The POST routes that move real money outside `/trading/` (`/money/transfers`, `/sub-accounts/etoro-trading/money-transfers`, `/agent-portfolios` v1 and v2) count as real: under demo they are refused with "needs --real" (exit 2), whether called with `api` or `subportfolios create`. GET on the same resources works in either environment.
 
 ## Account profiles
 A profile is one eToro account; each holds its own demo and real key pairs. Names match `^[a-z0-9][a-z0-9_-]{0,31}$`; `default` is the pre-profile setup and keeps its storage (see `auth.md`).
@@ -55,6 +55,7 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 | `subportfolios [list]`, `create ...`, `delete <id>`, `token create\|delete ...` | agent portfolios (`/agent-portfolios`; v2 create). Token secret only via `--token-file` or `--show-token` (see below) |
 
 ## One-time user tokens
+- `subportfolios create` moves real money from your balance: it needs the real environment (`--real`; demo exits 2) and is sent once like a trade. A lost response exits 5 saying the sub-portfolio MAY exist: check `etoro-cli subportfolios`, do not re-run. An unparseable 2xx answer is treated the same way.
 `subportfolios create` reads the secret from `userTokens[0].userToken`, `token create` from the top-level `userToken`.
 - One of `--token-file` or `--show-token` is required; `--token-file` wins when both are given and the write succeeds. The secret is never printed without `--show-token`.
 - A `--token-file` that cannot be written is refused before anything is sent (exit 2). The file always ends up mode 0600, also when it already existed.
@@ -63,7 +64,7 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 - Token file write failing after the create: exit 1, stating that it WAS created. With `--show-token` the response is printed; otherwise the secret goes to a new 0600 `recovered-token-*` file in the config directory, whose path is shown. If that fails too, the message says the secret is lost and to delete the token and issue a new one.
 
 ## Trade handling (at-most-once)
-- Trade POST/DELETE under `/trading/execution/` is sent once. Retried only on 429 (waits 15, 30, 60 s, max 3). Calls are spaced at least 3 s apart (persisted across processes).
+- Trade POST/DELETE under `/trading/execution/`, copy-trading writes, `PATCH` of a position (`/trading/[demo/]positions/{id}`), the money-moving POSTs above and `subportfolios create` are sent once (via `api` the kind is chosen by method and path). Retried only on 429 (waits 15, 30, 60 s, max 3). Calls are spaced at least 3 s apart (persisted across processes).
 - Timeout, reset, 502/503/504, non-JSON 5xx or unparseable 2xx: wait about 10 s, read the PnL endpoint and look for the trade (new position/order for instrument+side; position gone for close; order gone for cancel). Found: exit 0 and say so. Not found: exit 1 "did not land, not resent". Read failed: exit 5.
 - 4xx (except 429) and 5xx with a JSON body: error shown, exit 1, never resent.
 

@@ -30,7 +30,7 @@ func newHarness(t *testing.T, envLabel string, h func(w http.ResponseWriter, r *
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hs.mu.Lock()
 		hs.reqs = append(hs.reqs, r.Method+" "+r.URL.RequestURI())
-		if r.Method == "POST" || r.Method == "DELETE" || r.Method == "PUT" {
+		if r.Method == "POST" || r.Method == "DELETE" || r.Method == "PUT" || r.Method == "PATCH" {
 			hs.posts++
 		}
 		hs.mu.Unlock()

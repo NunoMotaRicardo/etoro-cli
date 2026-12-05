@@ -49,9 +49,15 @@ type AmbiguousError struct{ Cause string }
 func (e *AmbiguousError) Error() string { return "outcome unknown: " + e.Cause }
 
 // EnvMismatchError is returned when a path does not belong to the active environment.
-type EnvMismatchError struct{ Path, PathEnv, Env string }
+type EnvMismatchError struct {
+	Path, PathEnv, Env string
+	Money              bool // a money-moving call outside /trading/: real-only by rule, not by path
+}
 
 func (e *EnvMismatchError) Error() string {
+	if e.Money {
+		return fmt.Sprintf("refusing %s: needs --real: this call moves real money (the active environment is %s)", e.Path, e.Env)
+	}
 	return fmt.Sprintf("refusing %s: it is a %s endpoint but the active environment is %s (use --real for real, or a /demo/ path for demo)", e.Path, e.PathEnv, e.Env)
 }
 
