@@ -58,7 +58,7 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 ## One-time user tokens
 `subportfolios create` reads the secret from `userTokens[0].userToken`, `token create` from the top-level `userToken`.
 - One of `--token-file` or `--show-token` is required; `--token-file` wins when both are given and the write succeeds. The secret is never printed without `--show-token`.
-- A `--token-file` that cannot be written is refused before anything is sent (exit 2). The file always ends up mode 0600, also when it already existed.
+- A `--token-file` that cannot be written is refused before anything is sent (exit 2). The file always ends up mode 0600, also when it already existed (Unix; Windows ignores file modes).
 - Portfolio and token ids given to `subportfolios delete` and `token create|delete` must be one safe path segment: non-empty, no whitespace, `/ ? # % \` or `..` (the real id format is not assumed). Otherwise exit 2 before any request. Accepted ids are URL-escaped.
 - Successful create without a token in the response: exit 1, stating that it WAS created (with the ids returned) and must not be re-run; `--show-token` prints the response.
 - Token file write failing after the create: exit 1, stating that it WAS created. With `--show-token` the response is printed; otherwise the secret goes to a new 0600 `recovered-token-*` file in the config directory, whose path is shown. If that fails too, the message says the secret is lost and to delete the token and issue a new one.
