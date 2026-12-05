@@ -62,8 +62,10 @@ const portfolioJSON = `{"clientPortfolio":{"credit":9000.5,"unrealizedPnL":12.5,
 
 func baseHandler(w http.ResponseWriter, r *http.Request) {
 	switch {
+	case r.URL.Path == "/api/v2/market-data/instruments/search":
+		fmt.Fprint(w, `{"results":[{"instrumentId":1001,"symbol":"AAPL","displayName":"Apple Inc","type":"Stocks","exchangeId":4}]}`)
 	case strings.HasPrefix(r.URL.Path, "/api/v1/market-data/search"):
-		fmt.Fprint(w, `{"items":[{"instrumentId":1001,"internalSymbolFull":"AAPL","displayname":"Apple Inc","marketId":4}]}`)
+		fmt.Fprint(w, `{"items":[{"instrumentId":1001,"internalSymbolFull":"AAPL","displayname":"Apple Inc"}]}`)
 	case strings.Contains(r.URL.Path, "/history/candles/"):
 		fmt.Fprint(w, candlesJSON)
 	case strings.HasSuffix(r.URL.Path, "/market-data/instruments/history/closing-price"):
@@ -132,7 +134,7 @@ func TestQuoteResolvesSymbolAndCaches(t *testing.T) {
 	before := len(h.reqs)
 	h.run("quote", "aapl")
 	for _, r := range h.reqs[before:] {
-		if strings.Contains(r, "market-data/search") {
+		if strings.Contains(r, "search") {
 			t.Fatal("second quote must use the symbol cache")
 		}
 	}
