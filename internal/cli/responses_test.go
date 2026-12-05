@@ -6,11 +6,16 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
 
 // Response shapes follow eToro's public OpenAPI v1.441.0; all values are fake.
+
+// unixModes reports whether file permission bits are meaningful: Windows
+// reports 0666 for every file, so mode assertions are skipped there.
+func unixModes() bool { return runtime.GOOS != "windows" }
 
 const candlesJSON = `{"interval":"OneDay","candles":[{"instrumentId":1001,"candles":[
  {"instrumentID":1001,"fromDate":"2026-11-12T00:00:00Z","open":10.5,"high":11.5,"low":10.25,"close":11.25,"volume":1500},
@@ -57,7 +62,7 @@ func TestSubportfolioTokenWrittenToFile(t *testing.T) {
 		if err != nil || string(b) != fakeSecret+"\n" {
 			t.Fatalf("%s: token file %q %v (out %s)", name, b, err, h.out.String())
 		}
-		if st, _ := os.Stat(f); st.Mode().Perm()&0o077 != 0 {
+		if st, _ := os.Stat(f); unixModes() && st.Mode().Perm()&0o077 != 0 {
 			t.Fatalf("%s: mode %v", name, st.Mode())
 		}
 		noSecret(t, h)
@@ -169,7 +174,7 @@ func TestSubportfolioTokenWriteFailureKeepsSecret(t *testing.T) {
 			}
 			b, _ := os.ReadFile(found[0])
 			st, _ := os.Stat(found[0])
-			if string(b) != fakeSecret+"\n" || st.Mode().Perm()&0o077 != 0 {
+			if string(b) != fakeSecret+"\n" || unixModes() && st.Mode().Perm()&0o077 != 0 {
 				t.Fatalf("recovery content %q %v", b, st.Mode())
 			}
 		case "show":
@@ -268,7 +273,7 @@ func TestSubportfolioTokenFileForcedTo0600(t *testing.T) {
 		}
 		st, _ := os.Stat(f)
 		b, _ := os.ReadFile(f)
-		if st.Mode().Perm() != 0o600 || string(b) != fakeSecret+"\n" {
+		if unixModes() && st.Mode().Perm() != 0o600 || string(b) != fakeSecret+"\n" {
 			t.Fatalf("%s: mode %v content %q", name, st.Mode().Perm(), b)
 		}
 	}
