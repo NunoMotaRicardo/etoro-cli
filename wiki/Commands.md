@@ -35,6 +35,12 @@ etoro-cli routes --search watchlist          # find a route
 etoro-cli api GET /market-data/instruments/rates -q instrumentIds=1001,1002
 etoro-cli api POST /watchlists -q name=Ideas --yes
 ```
+`routes` marks `[deprecated]` routes and `[unlisted]` ones (kept from an earlier list, not in eToro's public OpenAPI; not necessarily removed). To compare with eToro's current public files (no key needed):
+```bash
+etoro-cli routes --diff \
+  --against https://api-portal.etoro.com/api-reference/openapi.json \
+  --deprecated https://api-portal.etoro.com/api-reference/deprecated-openapi.json
+```
 
 ## Exit codes
 0 ok, 1 error, 2 usage, 3 not connected, 4 confirmation required, 5 ambiguous trade outcome.

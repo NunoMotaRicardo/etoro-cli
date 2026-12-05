@@ -36,7 +36,7 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 | `env` | active environment and key state |
 | `version [--check]` | version, commit, date, provider compatibility line; `--check` queries GitHub latest release |
 | `api <METHOD> <path> [-q k=v]... [--body JSON\|@file\|-]` | any route; path relative to `/api/v1` or a full `/api/vN/...`; commas literal; compact JSON out |
-| `routes [--search q] [--mutating] [--from file] [--snapshot] [--diff --against file\|url]` | committed route snapshot; diff vs MCP/OpenAPI/snapshot JSON |
+| `routes [--search q] [--mutating] [--from file\|url] [--deprecated file\|url] [--snapshot] [--diff --against file\|url]` | committed route snapshot, deprecated and unlisted routes flagged `[deprecated]`, `[unlisted]`; diff vs MCP/OpenAPI/snapshot JSON (see Route lists) |
 | `search <text> [--exact]` | free text: `GET /api/v2/market-data/instruments/search` (`query`; `limit` = `--limit`, default 10, above 50 exit 2): id, symbol, name, type, exchangeId; results are never cached. `--exact`: that symbol only, through `GET /api/v1/market-data/search?internalSymbolFull=`: id, symbol, name. No paging |
 | `quote <SYMBOL\|id>...` | bid/ask/last/time; symbols resolved and cached (see Symbol resolution) |
 | `instrument <SYMBOL\|id>` | scalar display fields |
@@ -53,6 +53,11 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 | `investors search [--period P --sort S --popular -q k=v]`, `investor <user> gain\|portfolio\|tradeinfo` | popular investors |
 | `curated-lists`, `recommendations [n]` | lists; `n` is 1..100 (default 10), else exit 2 |
 | `subportfolios [list]`, `create ...`, `delete <id>`, `token create\|delete ...` | agent portfolios (`/agent-portfolios`; v2 create). Token secret only via `--token-file` or `--show-token` (see below) |
+
+## Route lists
+- eToro's public OpenAPI files: `https://api-portal.etoro.com/api-reference/openapi.json` and `https://api-portal.etoro.com/api-reference/deprecated-openapi.json`. `--help` and the `--diff` without `--against` error (exit 2) name both.
+- `--deprecated` merges the deprecated file into the OpenAPI document of `--against` (with `--diff`) or `--from`, flagging its routes. Without `--diff` or `--from`, or with an input that is not OpenAPI: exit 2.
+- `--snapshot` from an OpenAPI `--from` requires `--deprecated` (else exit 2). It carries `readOnlyPost` over from the embedded snapshot for the same method and path only (never inferred; other non-GET routes are `mutating`) and keeps routes missing from both files as `unlisted` (not evidence of removal).
 
 ## Symbol resolution
 Applies to every symbol argument, trades and orders included. A numeric id is used as given.

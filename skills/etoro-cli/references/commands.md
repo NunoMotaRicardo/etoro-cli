@@ -32,7 +32,7 @@ Global flags: `--real` `--profile <name>` (or `ETORO_PROFILE`; required once mor
   - The user token is returned once; prefer `--token-file` (`--show-token` would put the secret in the chat). If create exits 1 saying something WAS created, never re-run it: relay the message to the user (do not read a `recovered-token-*` file).
 
 ## Any route
-- `routes [--search q] [--mutating]` list the snapshot; `routes --diff --against <file|url>` compare.
+- `routes [--search q] [--mutating]` list the snapshot (`[deprecated]`: avoid; `[unlisted]`: not in eToro's public OpenAPI, may not work); `routes --diff --against https://api-portal.etoro.com/api-reference/openapi.json --deprecated https://api-portal.etoro.com/api-reference/deprecated-openapi.json` compare with eToro's current public files.
 - `api <GET|POST|PUT|PATCH|DELETE> <path> [-q k=v]... [--body JSON|@file]` with auth, request id, literal commas, environment guard; non-GET needs `--yes`. Paths are relative to `/api/v1` (give `/api/v2/...` in full).
 
 ## Exit codes

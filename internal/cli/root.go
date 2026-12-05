@@ -224,25 +224,40 @@ func (a *App) cmdLogout() *cobra.Command {
 // ---- routes ----
 
 func (a *App) cmdRoutes() *cobra.Command {
-	var search, from, against string
+	var search, from, against, deprecated string
 	var diff, snapshot, mutating bool
 	c := &cobra.Command{
 		Use:   "routes",
 		Short: "List the committed eToro route snapshot; diff against another list",
-		Args:  cobra.NoArgs,
+		Long: "List the committed eToro route snapshot; diff against another list.\n\n" +
+			"eToro's public OpenAPI files (no key needed):\n  " + routes.OpenAPIURL + "\n  " + routes.DeprecatedOpenAPIURL,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			snap, err := routes.Embedded()
 			if err != nil {
 				return fail(ExitError, "%v", err)
 			}
+			if deprecated != "" && from == "" && !diff {
+				return fail(ExitUsage, "--deprecated goes with --diff --against or with --from (the main OpenAPI file)")
+			}
+			comparing := diff && !snapshot // --deprecated then belongs to --against
 			if from != "" {
-				b, err := os.ReadFile(from)
+				next, err := a.loadRoutes(from)
 				if err != nil {
-					return fail(ExitError, "%v", err)
+					return err
 				}
-				if snap, err = routes.Parse(b); err != nil {
-					return fail(ExitError, "%s: %v", from, err)
+				if deprecated != "" && !comparing {
+					if next, err = a.addDeprecated(next, deprecated); err != nil {
+						return err
+					}
 				}
+				if snapshot && next.IsOpenAPI() {
+					if deprecated == "" {
+						return fail(ExitUsage, "--snapshot from OpenAPI also needs --deprecated <file|%s>", routes.DeprecatedOpenAPIURL)
+					}
+					next = routes.Refresh(snap, next) // snap is still the embedded one
+				}
+				snap = next
 			}
 			if snapshot {
 				if snap.FetchedAt == "" {
@@ -254,29 +269,16 @@ func (a *App) cmdRoutes() *cobra.Command {
 			}
 			if diff {
 				if against == "" {
-					return fail(ExitUsage, "--diff needs --against <file|https://openapi-url> (eToro publishes no unauthenticated route list we know of; export one with the eToro MCP get-all-routes tool)")
+					return fail(ExitUsage, "--diff needs --against <file|url>; eToro's public OpenAPI is %s (add --deprecated %s)", routes.OpenAPIURL, routes.DeprecatedOpenAPIURL)
 				}
-				var data []byte
-				if strings.HasPrefix(against, "http://") || strings.HasPrefix(against, "https://") {
-					hc := a.HTTP
-					if hc == nil {
-						hc = http.DefaultClient
-					}
-					resp, err := hc.Get(against)
-					if err != nil {
-						return fail(ExitError, "%v", err)
-					}
-					defer resp.Body.Close()
-					data, err = io.ReadAll(io.LimitReader(resp.Body, 32<<20))
-					if err != nil || resp.StatusCode != 200 {
-						return fail(ExitError, "fetching %s failed (HTTP %d)", against, resp.StatusCode)
-					}
-				} else if data, err = os.ReadFile(against); err != nil {
-					return fail(ExitError, "%v", err)
-				}
-				other, err := routes.Parse(data)
+				other, err := a.loadRoutes(against)
 				if err != nil {
-					return fail(ExitError, "%s: %v", against, err)
+					return err
+				}
+				if deprecated != "" {
+					if other, err = a.addDeprecated(other, deprecated); err != nil {
+						return err
+					}
 				}
 				df := routes.Compare(snap, other)
 				d := &Doc{KV: []KV{{"snapshot", fmt.Sprintf("%d routes (%s)", len(snap.Routes), orDash(snap.APIVersion))},
@@ -305,6 +307,9 @@ func (a *App) cmdRoutes() *cobra.Command {
 				if r.Deprecated {
 					flag = "[deprecated] "
 				}
+				if r.Unlisted {
+					flag += "[unlisted] "
+				}
 				t.Rows = append(t.Rows, []any{r.ID, r.Method, r.Path, flag + r.Summary})
 			}
 			return a.emit(&Doc{Tables: []Table{t}, Notes: []string{fmt.Sprintf("%d routes (snapshot %s). Details: eToro MCP get-route-spec or https://api-portal.etoro.com", len(list), orDash(snap.FetchedAt))}})
@@ -315,9 +320,51 @@ func (a *App) cmdRoutes() *cobra.Command {
 	f.BoolVar(&mutating, "mutating", false, "only routes that change state")
 	f.BoolVar(&diff, "diff", false, "compare the snapshot with another route list")
 	f.StringVar(&against, "against", "", "file or URL to compare with (snapshot, MCP get-all-routes JSON or OpenAPI)")
-	f.StringVar(&from, "from", "", "use this route file instead of the embedded snapshot")
+	f.StringVar(&from, "from", "", "use this route file or URL instead of the embedded snapshot")
+	f.StringVar(&deprecated, "deprecated", "", "deprecated OpenAPI file or URL, merged into the OpenAPI given by --against or --from")
 	f.BoolVar(&snapshot, "snapshot", false, "print the (converted) route list as snapshot JSON")
 	return c
+}
+
+// loadRoutes reads and parses a route list from a file or URL.
+func (a *App) loadRoutes(src string) (routes.Snapshot, error) {
+	var none routes.Snapshot
+	var data []byte
+	var err error
+	if strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") {
+		hc := a.HTTP
+		if hc == nil {
+			hc = http.DefaultClient
+		}
+		resp, err := hc.Get(src)
+		if err != nil {
+			return none, fail(ExitError, "%v", err)
+		}
+		defer resp.Body.Close()
+		data, err = io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+		if err != nil || resp.StatusCode != 200 {
+			return none, fail(ExitError, "fetching %s failed (HTTP %d)", src, resp.StatusCode)
+		}
+	} else if data, err = os.ReadFile(src); err != nil {
+		return none, fail(ExitError, "%v", err)
+	}
+	s, err := routes.Parse(data)
+	if err != nil {
+		return none, fail(ExitError, "%s: %v", src, err)
+	}
+	return s, nil
+}
+
+// addDeprecated merges the deprecated OpenAPI document at src into main.
+func (a *App) addDeprecated(main routes.Snapshot, src string) (routes.Snapshot, error) {
+	dep, err := a.loadRoutes(src)
+	if err != nil {
+		return main, err
+	}
+	if !main.IsOpenAPI() || !dep.IsOpenAPI() {
+		return main, fail(ExitUsage, "--deprecated merges two OpenAPI documents; one of the inputs is another format")
+	}
+	return main.WithDeprecated(dep), nil
 }
 
 // ---- api ----
