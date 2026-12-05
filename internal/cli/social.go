@@ -284,13 +284,16 @@ func (a *App) cmdCuratedLists() *cobra.Command {
 }
 
 func (a *App) cmdRecommendations() *cobra.Command {
-	return &cobra.Command{Use: "recommendations [count]", Short: "Market recommendations (default 10)", Args: cobra.MaximumNArgs(1),
+	return &cobra.Command{Use: "recommendations [count]", Short: "Market recommendations (default 10, at most 100)", Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			n := "10"
 			if len(args) == 1 {
 				var err error
 				if n, err = positiveID(args[0], "count"); err != nil {
 					return err
+				}
+				if c, _ := strconv.Atoi(n); c > 100 {
+					return fail(ExitUsage, "count must be 1..100, got %s", n)
 				}
 			}
 			return a.get(cmd, "/market-recommendations/"+n)

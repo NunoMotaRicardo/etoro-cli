@@ -21,7 +21,7 @@ etoro-cli order cancel 987 --kind limit
 Without `--yes` nothing is sent (exit 4). Stop-loss, take-profit and leverage above 1 are only sent when you give them. For `trade open` and `order limit`, `--sell` (short), `--leverage` above 1 and `--tsl` need `--sl` (exit 2 otherwise). `order cancel` accepted is not the same as cancelled: the output says whether eToro confirms it. "accepted" means eToro took the order, not that it executed: check `etoro-cli portfolio`.
 
 ## Social and lists
-`watchlists` (`show`, `create`, `rename`, `delete`, `items add|remove`) · `people name...` · `investors search --period LastYear` · `investor name gain|portfolio|tradeinfo` · `curated-lists` · `recommendations 10` · `subportfolios` (`create` needs `--real`; `delete`, `token create|delete`)
+`watchlists` (`show`, `create`, `rename`, `delete`, `items add|remove`) · `people name...` · `investors search --period LastYear` · `investor name gain|portfolio|tradeinfo` · `curated-lists` · `recommendations 10` (at most 100) · `subportfolios` (`create` needs `--real`; `delete`, `token create|delete`)
 
 `subportfolios create` and `token create` return a user token only once: pass `--token-file <path>` (recommended) or `--show-token`. An unwritable path is refused before anything is sent, and the file is always left mode 0600. Ids that are empty or contain whitespace, `/ ? # % \` or `..` are refused (exit 2) before any request. If one of these commands exits 1 saying something WAS created, do not re-run it; follow the message (see [Troubleshooting](Troubleshooting.md)).
 

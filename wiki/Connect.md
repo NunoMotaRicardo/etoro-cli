@@ -3,14 +3,14 @@
 `etoro-cli connect` walks you through creating an API key and stores it. Run it yourself in a terminal; never paste keys into a chat.
 
 ## What a key is
-A key pair has a **Public API Key** and a **User Key**. Each pair is bound to one environment (Virtual/demo or Real) and one permission (Read or Write). Demo and real need separate pairs. Start with demo + Read; choose Write only if you want to trade.
+The CLI needs a **Public API Key** (`x-api-key`, the application key) and a **User Key** (`x-user-key`) that you generate in eToro. A User Key works in one environment (Demo or Real) with Read or Write permission. Demo and real need separate keys. Start with demo + Read; choose Write only if you want to trade.
 
 ## The wizard
 ```bash
 etoro-cli connect --env demo
 ```
-1. Opens or prints https://api-portal.etoro.com and pauses at each click: log in, Settings > Trading > API Key Management > Create New Key, choose the environment and permission, complete identity verification.
-2. Reminds you the **User Key is shown once**: copy both now.
+1. Offers to open https://www.etoro.com and pauses at each step of the [authentication guide](https://api-portal.etoro.com/core/getting-started/authentication): log in to eToro, Settings > Trading > API Key Management > Create New Key; name; Environment (Demo or Real, one per key); Permissions (Read or Write); optional IP whitelist and expiration; Generate Key; SMS verification code.
+2. Tells you to copy the User Key from the Generated Keys list, and that you also need the Public API Key (the application key).
 3. Asks for both keys with hidden input (whitespace trimmed, basic shape check).
 4. Verifies them: a call that classifies the key as demo or real, and a demo read. If the key is not of the environment you chose, nothing is stored unless you accept the detected one.
 5. Detects Read/Write when the API reports it (no trade is ever placed to test it; otherwise it says `unknown` and tells you to check the portal).

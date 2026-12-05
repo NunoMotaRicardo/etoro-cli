@@ -425,7 +425,12 @@ func (a *App) cmdTrade() *cobra.Command {
 			names := cl.Names(cmd.Context(), a.symbols(), []int64{iid})
 			in := etoro.Instrument{ID: iid, Symbol: names[iid]}
 			what := "close ALL of position " + pid
-			body := map[string]any{"InstrumentId": iid, "UnitsToDeduct": nil}
+			// eToro's OpenAPI spells the property differently on the two routes.
+			idKey := "InstrumentId"
+			if env == auth.Demo {
+				idKey = "InstrumentID"
+			}
+			body := map[string]any{idKey: iid, "UnitsToDeduct": nil}
 			if partial {
 				what = fmt.Sprintf("close %s units of position %s", fmtNum(units), pid)
 				body["UnitsToDeduct"] = units

@@ -273,7 +273,7 @@ func TestConnectWizardDemo(t *testing.T) {
 		t.Fatalf("exit %d\n%s", c, h.err.String())
 	}
 	log := h.err.String()
-	for _, want := range []string{"api-portal.etoro.com", "Settings > Trading", "Create New Key", "shows the User Key ONCE", "classified as demo", "permission: read", "Rotate every 90 days", "Next steps"} {
+	for _, want := range []string{"api-portal.etoro.com", "Settings > Trading", "Create New Key", "Copy the User Key", "classified as demo", "permission: read", "Rotate every 90 days", "Next steps"} {
 		if !strings.Contains(log, want) {
 			t.Errorf("wizard output missing %q", want)
 		}

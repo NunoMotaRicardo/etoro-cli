@@ -45,13 +45,13 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 | `portfolio` / `pnl` | credit, unrealized PnL, positions, pending orders (open/limit/close); `pnl` adds per-position PnL |
 | `history --since YYYY-MM-DD [--page N --page-size N]` | trade history; the real endpoint needs a real key (clear message on `InsufficientPermissions`) |
 | `trade open <SYM\|id> --buy\|--sell (--amount N\|--units N) [--leverage N] [--sl R] [--tp R] [--tsl]` | market order (v2 `orders`, see below); leverage default 1; SL/TP only if given; `--sell` (short), `--leverage` >1 and `--tsl` require `--sl` (exit 2 before any request) |
-| `trade close <positionId> [--units N]` | close by position id; full unless `--units`; prints the close `orderId` |
+| `trade close <positionId> [--units N]` | close by position id; full unless `--units`; prints the close `orderId`; the body names the instrument `InstrumentID` on demo and `InstrumentId` on real, as the OpenAPI does |
 | `order limit <SYM\|id> --buy\|--sell --rate R (--amount\|--units) ...` | market-if-touched order (v2 `orders`, `orderType: mit`, `triggerRate` = `--rate`); same stop-loss rules as `trade open` |
 | `order cancel <orderId> --kind open\|close\|limit` | cancel pending order; `open` and `limit` both use the v2 order DELETE, `close` the v1 close-order DELETE |
 | `watchlists`, `watchlists show <id>`, `create <name>`, `rename <id> <name>`, `delete <id>`, `items add\|remove <id> <SYM\|id>... [--type Instrument\|Person]` | watchlists |
 | `people <username>...` | profiles/CIDs |
 | `investors search [--period P --sort S --popular -q k=v]`, `investor <user> gain\|portfolio\|tradeinfo` | popular investors |
-| `curated-lists`, `recommendations [n]` | lists |
+| `curated-lists`, `recommendations [n]` | lists; `n` is 1..100 (default 10), else exit 2 |
 | `subportfolios [list]`, `create ...`, `delete <id>`, `token create\|delete ...` | agent portfolios (`/agent-portfolios`; v2 create). Token secret only via `--token-file` or `--show-token` (see below) |
 
 ## One-time user tokens
