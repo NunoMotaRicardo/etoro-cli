@@ -206,6 +206,59 @@ func (o *orderFlags) validate(cmd *cobra.Command, withRate bool) error {
 	return nil
 }
 
+// requireStop rejects, before anything is sent, the orders eToro only accepts
+// with a stop-loss. A stop-loss is never invented.
+func (o *orderFlags) requireStop(cmd *cobra.Command) error {
+	hasSL := cmd.Flags().Changed("sl")
+	if hasSL && o.sl <= 0 || cmd.Flags().Changed("tp") && o.tp <= 0 {
+		return fail(ExitUsage, "--sl/--tp must be positive rates")
+	}
+	var why []string
+	if o.sell {
+		why = append(why, "--sell (short)")
+	}
+	if o.leverage > 1 {
+		why = append(why, "--leverage above 1")
+	}
+	if o.tsl {
+		why = append(why, "--tsl")
+	}
+	if !hasSL && len(why) > 0 {
+		return fail(ExitUsage, "%s requires a stop-loss: give --sl <rate> (none is chosen for you)", strings.Join(why, ", "))
+	}
+	return nil
+}
+
+// v2Body builds the body of a v2 open order. instrumentId is sent, never symbol,
+// and settlementType is left to eToro.
+func (o *orderFlags) v2Body(cmd *cobra.Command, in etoro.Instrument) (map[string]any, string) {
+	b := map[string]any{"action": "open", "transaction": "buy", "instrumentId": in.ID, "orderType": "mkt", "leverage": o.leverage}
+	if o.sell {
+		b["transaction"] = "sellShort"
+	}
+	size := ""
+	if cmd.Flags().Changed("amount") {
+		b["amount"], b["orderCurrency"] = o.amount, "usd"
+		size = "amount $" + fmtNum(o.amount)
+	} else {
+		b["units"] = o.units
+		size = "units " + fmtNum(o.units)
+	}
+	if cmd.Flags().Changed("sl") {
+		b["stopLossRate"] = o.sl
+		size += " SL " + fmtNum(o.sl)
+		if o.tsl {
+			b["stopLossType"] = "trailing"
+			size += " (trailing)"
+		}
+	}
+	if cmd.Flags().Changed("tp") {
+		b["takeProfitRate"] = o.tp
+		size += " TP " + fmtNum(o.tp)
+	}
+	return b, size
+}
+
 func (o *orderFlags) body(cmd *cobra.Command, in etoro.Instrument, withRate bool) (map[string]any, string) {
 	b := map[string]any{"InstrumentID": in.ID, "IsBuy": o.buy, "Leverage": o.leverage}
 	size := ""
@@ -272,15 +325,40 @@ func (a *App) tradeReport(res etoro.TradeResult, verb string) error {
 	}
 }
 
+// orderReport renders the result of a v2 order.
+func (a *App) orderReport(cl *etoro.Client, res etoro.TradeResult, verb string) error {
+	check := fmt.Sprintf("`etoro-cli portfolio` and `etoro-cli api GET %s -q referenceId=%s`", cl.LookupPath(), res.Ref)
+	switch res.Outcome {
+	case etoro.OutcomePlaced:
+		fmt.Fprintf(a.Out, "ok: %s accepted (not yet executed): orderId %s, referenceId %s. Verify with `etoro-cli portfolio`.\n", verb, res.ID, res.Ref)
+		if a.fRaw && res.Resp != nil {
+			return a.printBody(res.Resp.Body)
+		}
+		return nil
+	case etoro.OutcomeFound:
+		fmt.Fprintf(a.Out, "ok: response was unclear (%s) but %s (referenceId %s). Nothing was resent.\n", res.Cause, res.Detail, res.Ref)
+		return nil
+	case etoro.OutcomeRejected:
+		return fail(ExitError, "%s was rejected: %s (referenceId %s; the first response was unclear: %s). Nothing was resent", verb, res.Detail, res.Ref, res.Cause)
+	case etoro.OutcomeNotFound:
+		return fail(ExitError, "%s did not land: response was unclear (%s); %s (referenceId %s). It was NOT resent; check %s, and only then ask whether to send it again as a new order", verb, res.Cause, res.Detail, res.Ref, check)
+	default:
+		return fail(ExitAmbiguous, "%s outcome unknown (%s; %s; referenceId %s). Do NOT resend. Check %s before doing anything else", verb, res.Cause, res.Detail, res.Ref, check)
+	}
+}
+
 func (a *App) cmdTrade() *cobra.Command {
 	t := &cobra.Command{Use: "trade", Short: "Open or close positions (needs --yes)"}
 	of := &orderFlags{}
 	open := &cobra.Command{
 		Use:   "open <SYMBOL|id> --buy|--sell --amount N|--units N",
-		Short: "Open a market position (leverage defaults to 1; SL/TP only if given)",
+		Short: "Order a market position (leverage 1 by default; --sell, --leverage >1 and --tsl need --sl)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := of.validate(cmd, false); err != nil {
+				return err
+			}
+			if err := of.requireStop(cmd); err != nil {
 				return err
 			}
 			cl, env, err := a.client()
@@ -291,11 +369,7 @@ func (a *App) cmdTrade() *cobra.Command {
 			if err != nil {
 				return a.apiErr(err)
 			}
-			body, size := of.body(cmd, in, false)
-			tail := "market-open-orders/by-amount"
-			if cmd.Flags().Changed("units") {
-				tail = "market-open-orders/by-units"
-			}
+			body, size := of.v2Body(cmd, in)
 			if err := a.gate(env, fmt.Sprintf("%s %s, %s, leverage x%d", sideWord(of.buy), label(in, args[0]), size, of.leverage)); err != nil {
 				return err
 			}
@@ -305,11 +379,11 @@ func (a *App) cmdTrade() *cobra.Command {
 			}
 			since := time.Now().UTC().Add(-30 * time.Second).Format("2006-01-02T15:04:05")
 			b, _ := jsonMarshal(body)
-			res, err := cl.PlaceTrade(cmd.Context(), etoro.Request{Method: "POST", Path: a.execPath(env, tail), Body: b}, etoro.OpenMatcher(in.ID, of.buy, baseline, since))
+			res, err := cl.PlaceOrder(cmd.Context(), b, etoro.OpenMatcher(in.ID, of.buy, baseline, since))
 			if err != nil {
 				return a.apiErr(err)
 			}
-			return a.tradeReport(res, "open order")
+			return a.orderReport(cl, res, "open order")
 		},
 	}
 	of.bind(open, false)

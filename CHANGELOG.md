@@ -8,6 +8,7 @@ change to a flag or exit code bumps the minor version and is marked **BREAKING**
 ## [Unreleased]
 
 ### Changed
+- **BREAKING:** `trade open` uses `POST /api/v2/trading/execution[/demo]/orders` (the v1 open routes are deprecated). `--sell` (a short), `--leverage` above 1 and `--tsl` now require `--sl` and exit 2 before any request otherwise; `--sl`/`--tp` must be positive. Success means the order was **accepted**, not executed, and prints `orderId` and `referenceId`. After an unclear answer the CLI looks the order up (`orders:lookup` by `referenceId`) and reads the portfolio only if the lookup fails; a rejected order exits 1 with eToro's error. Nothing is resent.
 - **BREAKING:** calls that move real money outside `/trading/` are real-only and handled like trades. `subportfolios create` and `etoro-cli api POST` on `/money/transfers`, `/sub-accounts/etoro-trading/money-transfers` and `/agent-portfolios` (v1, v2) now need `--real`: under the default demo environment they are refused with exit 2 ("needs --real: this call moves real money") before anything is sent. Reads of the same resources still work under demo.
 - **BREAKING:** these calls and `api PATCH` of a position (`/trading/positions/{id}`, `/trading/demo/positions/{id}`) are sent once (retried only on 429); a lost or unparseable response now exits 5 ("do not resend") instead of 1. For `subportfolios create` the message says the sub-portfolio MAY exist: check `etoro-cli subportfolios`, do not re-run.
 

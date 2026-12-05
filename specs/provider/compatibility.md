@@ -13,7 +13,7 @@ The eToro Public API state this version of etoro-cli was last verified against. 
 
 ## Known differences from the older REST notes
 - Agent portfolios live under `/agent-portfolios` (v2 create/token routes take `scopeNames`); the earlier `/sub-portfolios` notes are outdated. The CLI command is `subportfolios` (alias `agent-portfolios`).
-- Newer order routes exist (`/api/v2/trading/execution/orders`, `/api/v3/...` asynchronous). The curated commands use the stable v1 execution routes; use `etoro-cli api` for the newer ones.
+- Newer order routes exist (`/api/v2/trading/execution/orders`, `/api/v3/...` asynchronous). `trade open` uses the v2 `orders` route and `orders:lookup` (shapes from the public OpenAPI v1.441.0, not verified live); `order limit|cancel` and `trade close` still use v1 execution routes.
 - A demo history route exists (`/trading/info/trade/demo/history`); `history` uses it under demo.
 - Not verified live (no keys): response field names for search and people were taken from the REST notes and handled tolerantly (see `contracts/output.md`).
 - Response shapes for candles (`candles[].candles[]`), closing prices (top-level array, no query parameters) and agent portfolio / user token creation (`userTokens[0].userToken` / `userToken`) follow eToro's public OpenAPI v1.441.0; not verified live. The route snapshot above has not been re-synced.

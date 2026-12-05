@@ -80,6 +80,8 @@ func baseHandler(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"instrumentDisplayDatas":[{"instrumentID":1001,"symbolFull":"AAPL","instrumentDisplayName":"Apple"}]}`)
 	case strings.Contains(r.URL.Path, "/pnl") || strings.HasSuffix(r.URL.Path, "/portfolio"):
 		fmt.Fprint(w, portfolioJSON)
+	case r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/api/v2/trading/execution/") && strings.HasSuffix(r.URL.Path, "/orders"):
+		accepted(w, r)
 	case r.Method == "POST" && strings.Contains(r.URL.Path, "/trading/execution/"):
 		fmt.Fprint(w, `{"orderForOpen":{"orderID":4242}}`)
 	default:
@@ -176,41 +178,6 @@ func TestFeedCommandsRemoved(t *testing.T) {
 	}
 }
 
-func TestTradeOpenBodyDefaults(t *testing.T) {
-	var body map[string]any
-	var path string
-	h := newHarness(t, "demo", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "POST" {
-			path = r.URL.Path
-			_ = json.NewDecoder(r.Body).Decode(&body)
-		}
-		baseHandler(w, r)
-	})
-	if c := h.run("trade", "open", "AAPL", "--sell", "--units", "3", "--yes"); c != 0 {
-		t.Fatalf("exit %d %s", c, h.err.String())
-	}
-	if path != "/api/v1/trading/execution/demo/market-open-orders/by-units" {
-		t.Fatalf("path %s", path)
-	}
-	if body["Leverage"] != float64(1) || body["IsBuy"] != false || body["AmountInUnits"] != float64(3) || body["InstrumentID"] != float64(1001) {
-		t.Fatalf("body %v", body)
-	}
-	for _, k := range []string{"StopLossRate", "TakeProfitRate", "Amount", "IsTslEnabled"} {
-		if _, ok := body[k]; ok {
-			t.Errorf("%s must be omitted unless given", k)
-		}
-	}
-	if !strings.Contains(h.out.String(), "4242") {
-		t.Fatalf("order id not shown: %s", h.out.String())
-	}
-	// Flag validation.
-	for _, args := range [][]string{{"trade", "open", "AAPL", "--amount", "5"}, {"trade", "open", "AAPL", "--buy"}, {"trade", "open", "AAPL", "--buy", "--amount", "1", "--units", "1"}} {
-		if c := h.run(args...); c != ExitUsage {
-			t.Errorf("%v: %d", args, c)
-		}
-	}
-}
-
 func TestRealWithoutKeysAndEnvGuard(t *testing.T) {
 	h := newHarness(t, "demo", baseHandler)
 	if c := h.run("--real", "portfolio"); c != ExitAuth {
@@ -227,60 +194,6 @@ func TestRealWithoutKeysAndEnvGuard(t *testing.T) {
 		t.Fatalf("demo path with real env: %d %s", c, h2.err.String())
 	}
 }
-
-func TestAmbiguousTradeExits(t *testing.T) {
-	drop := func(w http.ResponseWriter, r *http.Request, portfolio string) {
-		if r.Method == "POST" {
-			c, _, _ := w.(http.Hijacker).Hijack()
-			c.Close()
-			return
-		}
-		if strings.Contains(r.URL.Path, "market-data") {
-			baseHandler(w, r)
-			return
-		}
-		if portfolio == "" {
-			w.WriteHeader(500)
-			w.Write([]byte(`{"error":"down"}`))
-			return
-		}
-		fmt.Fprint(w, portfolio)
-	}
-	// Position is present after the timeout: found, exit 0, one POST.
-	var calls int
-	landed := `{"clientPortfolio":{"positions":[{"positionID":9,"instrumentID":1001,"isBuy":true,"openDateTime":"2999-01-01T00:00:00"}]}}`
-	h := newHarness(t, "demo", func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "/pnl") || strings.HasSuffix(r.URL.Path, "/portfolio") {
-			calls++
-			if calls == 1 {
-				fmt.Fprint(w, `{"clientPortfolio":{"positions":[]}}`)
-				return
-			}
-		}
-		drop(w, r, landed)
-	})
-	if c := h.run("trade", "open", "AAPL", "--buy", "--amount", "10", "--yes"); c != 0 || !strings.Contains(h.out.String(), "landed") || h.posts != 1 {
-		t.Fatalf("found: exit %d out=%s err=%s posts=%d", c, h.out.String(), h.err.String(), h.posts)
-	}
-	// Absent: not found, exit 1, never resent.
-	h = newHarness(t, "demo", func(w http.ResponseWriter, r *http.Request) { drop(w, r, `{"clientPortfolio":{"positions":[]}}`) })
-	if c := h.run("trade", "open", "AAPL", "--buy", "--amount", "10", "--yes"); c != ExitError || !strings.Contains(h.err.String(), "did not land") || h.posts != 1 {
-		t.Fatalf("not found: exit %d %s posts=%d", c, h.err.String(), h.posts)
-	}
-	// Portfolio unreadable: exit 5.
-	h = newHarness(t, "demo", func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "/pnl") {
-			drop(w, r, "")
-			return
-		}
-		drop(w, r, landedOrBase(r))
-	})
-	if c := h.run("trade", "open", "AAPL", "--buy", "--amount", "10", "--yes"); c != ExitAmbiguous || !strings.Contains(h.err.String(), "Do NOT resend") || h.posts != 1 {
-		t.Fatalf("unknown: exit %d %s posts=%d", c, h.err.String(), h.posts)
-	}
-}
-
-func landedOrBase(*http.Request) string { return `{"clientPortfolio":{"positions":[]}}` }
 
 func TestErrorMapping(t *testing.T) {
 	for status, wantExit := range map[int]int{401: ExitAuth, 403: ExitError, 400: ExitError} {
