@@ -7,6 +7,10 @@ change to a flag or exit code bumps the minor version and is marked **BREAKING**
 
 ## [Unreleased]
 
+### Changed
+- **BREAKING:** calls that move real money outside `/trading/` are real-only and handled like trades. `subportfolios create` and `etoro-cli api POST` on `/money/transfers`, `/sub-accounts/etoro-trading/money-transfers` and `/agent-portfolios` (v1, v2) now need `--real`: under the default demo environment they are refused with exit 2 ("needs --real: this call moves real money") before anything is sent. Reads of the same resources still work under demo.
+- **BREAKING:** these calls and `api PATCH` of a position (`/trading/positions/{id}`, `/trading/demo/positions/{id}`) are sent once (retried only on 429); a lost or unparseable response now exits 5 ("do not resend") instead of 1. For `subportfolios create` the message says the sub-portfolio MAY exist: check `etoro-cli subportfolios`, do not re-run.
+
 ### Removed
 - **BREAKING:** `search --page`. The free-text search now used takes only `query` and `limit`, so there are no pages; refine the text or raise `--limit` (at most 50).
 - **BREAKING:** the `feed instrument`, `feed user` and `feed post` commands. eToro removed the social feed endpoints (no `/feeds` route exists in the current public API specification), so the commands could no longer work. The skill, specs, wiki, README and plugin description no longer mention feeds.

@@ -382,14 +382,14 @@ environment (or the reverse) is refused. Non-GET calls need --yes.`,
 					kind = etoro.KindRead
 				}
 			}
-			if etoro.IsTradePath(np) && method != "GET" {
+			if etoro.IsTradeCall(method, np) {
 				kind = etoro.KindTrade
 			}
 			cl, env, err := a.client()
 			if err != nil {
 				return err
 			}
-			if err := cl.GuardPath(np); err != nil {
+			if err := cl.GuardRequest(method, np); err != nil {
 				return a.apiErr(err)
 			}
 			if kind != etoro.KindRead {
@@ -409,7 +409,7 @@ environment (or the reverse) is refused. Non-GET calls need --yes.`,
 					return a.apiErr(err)
 				}
 				if res.Outcome != etoro.OutcomePlaced {
-					return fail(ExitAmbiguous, "%s (%s): the request may or may not have been processed; do not resend, check `etoro-cli portfolio`", res.Cause, res.Detail)
+					return fail(ExitAmbiguous, "%s (%s): the request may or may not have been processed; do not resend, check `etoro-cli portfolio` (or the matching GET route: transfers, subportfolios)", res.Cause, res.Detail)
 				}
 				raw = res.Resp.Body
 			} else {
