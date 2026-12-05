@@ -246,3 +246,55 @@ func TestClosingPricesFiltersLocally(t *testing.T) {
 		t.Fatalf("none found: %d out=%s err=%s", c, h.out.String(), h.err.String())
 	}
 }
+
+func TestSubportfolioTokenFileForcedTo0600(t *testing.T) {
+	for name, args := range tokenCommands {
+		h := newHarness(t, "demo", baseHandler)
+		f := filepath.Join(t.TempDir(), "token")
+		if err := os.WriteFile(f, []byte("old contents that are longer than the token\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(f, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if c := h.run(args("--yes", "--token-file", f)...); c != 0 {
+			t.Fatalf("%s: exit %d %s", name, c, h.err.String())
+		}
+		st, _ := os.Stat(f)
+		b, _ := os.ReadFile(f)
+		if st.Mode().Perm() != 0o600 || string(b) != fakeSecret+"\n" {
+			t.Fatalf("%s: mode %v content %q", name, st.Mode().Perm(), b)
+		}
+	}
+}
+
+func TestSubportfolioUnsafeIDsRejectedBeforeAnyRequest(t *testing.T) {
+	bad := []string{"", "a/b", "a?b", "a#b", "a%2Fb", `a\b`, "a b", "a\tb", "a\nb", "..", ".", "a..b", "../x"}
+	cmds := map[string]func(string) []string{
+		"delete": func(id string) []string { return []string{"subportfolios", "delete", id, "--yes"} },
+		"token create": func(id string) []string {
+			return []string{"subportfolios", "token", "create", id, "--token-name", "t", "--scope", "demo:read", "--show-token", "--yes"}
+		},
+		"token delete (portfolio id)": func(id string) []string {
+			return []string{"subportfolios", "token", "delete", id, "tok-1", "--yes"}
+		},
+		"token delete (token id)": func(id string) []string {
+			return []string{"subportfolios", "token", "delete", "ap-1", id, "--yes"}
+		},
+	}
+	for name, mk := range cmds {
+		for _, id := range bad {
+			h := newHarness(t, "demo", baseHandler)
+			if c := h.run(mk(id)...); c != ExitUsage || len(h.reqs) != 0 {
+				t.Errorf("%s %q: exit %d reqs=%v err=%s", name, id, c, h.reqs, h.err.String())
+			}
+		}
+	}
+	// Real id formats (UUID, number) pass and are sent as one path segment.
+	for _, id := range []string{"0b1c2d3e-aaaa-4bbb-8ccc-123456789abc", "12345"} {
+		h := newHarness(t, "demo", baseHandler)
+		if c := h.run("subportfolios", "delete", id, "--yes"); c != 0 || len(h.reqs) != 1 || h.reqs[0] != "DELETE /api/v1/agent-portfolios/"+id {
+			t.Errorf("%s: exit %d %v %s", id, c, h.reqs, h.err.String())
+		}
+	}
+}

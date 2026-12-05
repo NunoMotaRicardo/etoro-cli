@@ -3,10 +3,12 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/spf13/cobra"
 
@@ -432,13 +434,39 @@ func probeTokenFile(path string) error {
 	case err == nil && st.Mode().IsRegular():
 		var f *os.File
 		if f, err = os.OpenFile(path, os.O_WRONLY, 0); err == nil {
-			err = f.Close()
+			err = errors.Join(f.Close(), os.Chmod(path, 0o600))
 		}
 	}
 	if err != nil {
 		return fail(ExitUsage, "cannot write --token-file: %v; nothing was sent", err)
 	}
 	return nil
+}
+
+// writeTokenFile writes the secret to a file that ends up 0600 even when it
+// already existed with wider permissions (set before the secret goes in).
+func writeTokenFile(path, secret string) error {
+	if st, err := os.Stat(path); err == nil && st.Mode().IsRegular() {
+		if err := os.Chmod(path, 0o600); err != nil {
+			return err
+		}
+	}
+	return os.WriteFile(path, []byte(secret+"\n"), 0o600)
+}
+
+// safeID rejects ids that are not one safe URL path segment. The real id
+// format is not documented (UUID or number), so only the shape is checked.
+func safeID(s, what string) (string, error) {
+	bad := s == "" || s == "." || strings.Contains(s, "..") || strings.ContainsAny(s, "/?#%\\")
+	for _, r := range s {
+		if unicode.IsSpace(r) || unicode.IsControl(r) {
+			bad = true
+		}
+	}
+	if bad {
+		return "", fail(ExitUsage, "%s %q is not a valid id (empty, or contains whitespace, / ? # %% \\ or ..)", what, s)
+	}
+	return url.PathEscape(s), nil
 }
 
 // recoverToken saves a secret that could not be written where the user asked to
@@ -477,7 +505,7 @@ func (a *App) emitToken(what string, v any, raw []byte, tokenFile string, show b
 		fmt.Fprintln(a.Err, "warning: the user token below is shown only once; store it safely")
 		return a.printBody(raw)
 	}
-	werr := os.WriteFile(tokenFile, []byte(secret+"\n"), 0o600)
+	werr := writeTokenFile(tokenFile, secret)
 	if werr == nil {
 		fmt.Fprintf(a.Out, "ok: token written to %s (0600); it is shown only once\n", tokenFile)
 		return nil
@@ -552,7 +580,11 @@ func (a *App) cmdSubportfolios() *cobra.Command {
 	del := &cobra.Command{
 		Use: "delete <id>", Short: "PERMANENTLY delete an agent portfolio (revokes tokens; needs --yes)", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			_, raw, err := a.write(cmd, "DELETE", "/agent-portfolios/"+args[0], nil, nil, "PERMANENTLY delete agent portfolio "+args[0]+" (revokes its tokens, stops mirroring)")
+			id, err := safeID(args[0], "portfolio id")
+			if err != nil {
+				return err
+			}
+			_, raw, err := a.write(cmd, "DELETE", "/agent-portfolios/"+id, nil, nil, "PERMANENTLY delete agent portfolio "+args[0]+" (revokes its tokens, stops mirroring)")
 			if err != nil {
 				return err
 			}
@@ -567,6 +599,10 @@ func (a *App) cmdSubportfolios() *cobra.Command {
 	tcreate := &cobra.Command{
 		Use: "create <portfolioId> --token-name T --scope S", Short: "Create a user token (needs --yes)", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			pid, err := safeID(args[0], "portfolio id")
+			if err != nil {
+				return err
+			}
 			if tn == "" {
 				return fail(ExitUsage, "--token-name is required")
 			}
@@ -580,7 +616,7 @@ func (a *App) cmdSubportfolios() *cobra.Command {
 			if err := probeTokenFile(tf); err != nil {
 				return err
 			}
-			v, raw, err := a.write(cmd, "POST", "/api/v2/agent-portfolios/"+args[0]+"/user-tokens", nil,
+			v, raw, err := a.write(cmd, "POST", "/api/v2/agent-portfolios/"+pid+"/user-tokens", nil,
 				map[string]any{"userTokenName": tn, "scopeNames": names}, fmt.Sprintf("create token %q on agent portfolio %s, scopes %s", tn, args[0], strings.Join(tsc, ",")))
 			if err != nil {
 				return err
@@ -595,7 +631,15 @@ func (a *App) cmdSubportfolios() *cobra.Command {
 	tdel := &cobra.Command{
 		Use: "delete <portfolioId> <tokenId>", Short: "Revoke a user token (needs --yes)", Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			_, raw, err := a.write(cmd, "DELETE", "/agent-portfolios/"+args[0]+"/user-tokens/"+args[1], nil, nil, fmt.Sprintf("revoke token %s of agent portfolio %s", args[1], args[0]))
+			pid, err := safeID(args[0], "portfolio id")
+			if err != nil {
+				return err
+			}
+			tid, err := safeID(args[1], "token id")
+			if err != nil {
+				return err
+			}
+			_, raw, err := a.write(cmd, "DELETE", "/agent-portfolios/"+pid+"/user-tokens/"+tid, nil, nil, fmt.Sprintf("revoke token %s of agent portfolio %s", args[1], args[0]))
 			if err != nil {
 				return err
 			}

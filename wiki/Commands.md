@@ -23,7 +23,7 @@ Without `--yes` nothing is sent (exit 4). Stop-loss, take-profit and leverage ab
 ## Social and lists
 `watchlists` (`show`, `create`, `rename`, `delete`, `items add|remove`) · `feed instrument AAPL` / `feed user name` / `feed post "text"` (public) · `people name...` · `investors search --period LastYear` · `investor name gain|portfolio|tradeinfo` · `curated-lists` · `recommendations 10` · `subportfolios` (`create`, `delete`, `token create|delete`)
 
-`subportfolios create` and `token create` return a user token only once: pass `--token-file <path>` (recommended) or `--show-token`. An unwritable path is refused before anything is sent. If one of these commands exits 1 saying something WAS created, do not re-run it; follow the message (see [Troubleshooting](Troubleshooting.md)).
+`subportfolios create` and `token create` return a user token only once: pass `--token-file <path>` (recommended) or `--show-token`. An unwritable path is refused before anything is sent, and the file is always left mode 0600. Ids that are empty or contain whitespace, `/ ? # % \` or `..` are refused (exit 2) before any request. If one of these commands exits 1 saying something WAS created, do not re-run it; follow the message (see [Troubleshooting](Troubleshooting.md)).
 
 ## Any route
 ```bash
