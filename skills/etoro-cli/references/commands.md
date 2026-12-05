@@ -26,7 +26,6 @@ Global flags: `--real` `--profile <name>` (or `ETORO_PROFILE`; required once mor
 
 ## Social and lists
 - `watchlists`, `watchlists show <id>`, `create <name>`, `rename <id> <name>`, `delete <id>`, `items add|remove <id> <SYM|id>... [--type Instrument|Person]`
-- `feed instrument <SYM>|--market-id N`, `feed user <username|id>`, `feed post <text>` (public)
 - `people <username>...`, `investors search [--period P --sort S --popular -q key=value]`, `investor <username> gain|portfolio|tradeinfo`
 - `curated-lists`, `recommendations [n]`
 - `subportfolios [list]`, `create --name N --amount USD --token-name T --scope demo:read|... (--token-file F|--show-token)`, `delete <id>`, `token create|delete`

@@ -7,6 +7,9 @@ change to a flag or exit code bumps the minor version and is marked **BREAKING**
 
 ## [Unreleased]
 
+### Removed
+- **BREAKING:** the `feed instrument`, `feed user` and `feed post` commands. eToro removed the social feed endpoints (no `/feeds` route exists in the current public API specification), so the commands could no longer work. The skill, specs, wiki, README and plugin description no longer mention feeds.
+
 ### Fixed
 - `subportfolios create` no longer loses the one-time user token: it is read from `userTokens[0].userToken`, and `--token-file` previously reported `ok: created` while writing nothing. A successful create whose response has no token now exits 1 and says what was created; an unwritable `--token-file` is refused before anything is sent (exit 2); if writing fails after the create, the token is saved to a new 0600 `recovered-token-*` file in the config directory (or printed only with `--show-token`). The same applies to `subportfolios token create`.
 - `--token-file` is forced to 0600 even when the file already existed with wider permissions (on Windows file modes are not enforced by the OS, so this applies to Unix systems).

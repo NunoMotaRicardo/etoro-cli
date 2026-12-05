@@ -9,7 +9,7 @@
 Agent users of Claude Code, Codex, Copilot CLI, Gemini CLI, Antigravity, Cursor via the Agent Skill; developers and traders at a terminal.
 
 ## Functional requirements
-1. Curated commands for market data, portfolio/PnL/history, trading (open, close, limit, cancel), watchlists, feeds, people/investors, lists, recommendations, sub-portfolios, environment info.
+1. Curated commands for market data, portfolio/PnL/history, trading (open, close, limit, cancel), watchlists, people/investors, lists, recommendations, sub-portfolios, environment info.
 2. Generic `api` for any route, `routes` for the snapshot, `routes --diff` for drift.
 3. Guided `connect` wizard, `status`, `logout`; two environments with separate key pairs.
 4. Safety: demo default, `--real`, `--yes` (exit 4), typed confirmation on real in a terminal, environment guard, at-most-once trades with reconciliation (exit 5).
