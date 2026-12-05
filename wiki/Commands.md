@@ -5,6 +5,10 @@ Every command accepts `--json` (compact JSON), `--raw` (provider response), `--f
 ## Market data
 `search <text> [--exact]` · `quote AAPL BTC ...` · `instrument AAPL` · `candles AAPL --interval 1d --count 30 --dir desc` · `closing-prices AAPL`
 
+`search` is a free-text instrument search showing `id symbol name type exchangeId`; `--limit N` sets the number of results (default 10, at most 50) and there is no paging. `search AAPL --exact` looks up that symbol only and shows `id symbol name`.
+
+Where a command takes a symbol, the exact lookup is tried first, then the free-text search. If the latter finds several instruments with that symbol, the command stops (exit 1) and lists their ids: pass the numeric id you mean.
+
 `closing-prices` shows the last daily, weekly and monthly close with its date. eToro returns every instrument and the CLI keeps the ones you asked for (`--raw` shows everything). An id with no data is reported on stderr.
 
 ## Account

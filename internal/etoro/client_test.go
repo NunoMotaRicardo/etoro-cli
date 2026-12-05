@@ -320,15 +320,15 @@ func TestResolveSymbolCache(t *testing.T) {
 		if r.URL.Query().Get("internalSymbolFull") != "AAPL" {
 			t.Errorf("exact lookup should use internalSymbolFull: %s", r.URL.RawQuery)
 		}
-		if !strings.Contains(r.URL.RawQuery, "fields=instrumentId,internalSymbolFull,displayname,marketId") {
+		if r.URL.Query().Get("fields") != "instrumentId,internalSymbolFull,displayname" {
 			t.Errorf("fields: %s", r.URL.RawQuery)
 		}
-		fmt.Fprint(w, `{"items":[{"instrumentId":1001,"internalSymbolFull":"AAPL","displayname":"Apple","marketId":7}]}`)
+		fmt.Fprint(w, `{"items":[{"instrumentId":1001,"internalSymbolFull":"AAPL","displayname":"Apple"}]}`)
 	})
 	cache := NewSymbolCache(t.TempDir() + "/symbols.json")
 	for _, ref := range []string{"aapl", "AAPL"} {
 		in, err := c.Resolve(context.Background(), cache, ref)
-		if err != nil || in.ID != 1001 || in.MarketID != 7 {
+		if err != nil || in.ID != 1001 || in.Name != "Apple" {
 			t.Fatalf("%+v %v", in, err)
 		}
 	}
@@ -345,9 +345,75 @@ func TestResolveSymbolCache(t *testing.T) {
 	}
 }
 
+func TestResolveFallsBackToV2Search(t *testing.T) {
+	c, r := newClient(t, func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/api/v2/market-data/instruments/search" {
+			fmt.Fprint(w, `{"results":[{"instrumentId":9,"symbol":"BRK.B.X","displayName":"other"},{"instrumentId":1002,"symbol":"BRK.B","displayName":"Berkshire"}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"items":[]}`)
+	})
+	cache := NewSymbolCache("")
+	in, err := c.Resolve(context.Background(), cache, "brk.b")
+	if err != nil || in.ID != 1002 || in.Symbol != "BRK.B" || in.Name != "Berkshire" {
+		t.Fatalf("%+v %v", in, err)
+	}
+	if len(r.rawURLs) != 2 || r.rawURLs[1] != "/api/v2/market-data/instruments/search?query=brk.b&limit=50" {
+		t.Fatalf("requests %v", r.rawURLs)
+	}
+	if got, ok := cache.Lookup("BRK.B"); !ok || got.ID != 1002 {
+		t.Fatalf("unique match not cached: %+v %v", got, ok)
+	}
+	if got, ok := cache.Lookup("BRK.B.X"); ok {
+		t.Fatalf("other v2 result cached: %+v", got)
+	}
+}
+
+func TestResolveV2AmbiguousSymbol(t *testing.T) {
+	c, _ := newClient(t, func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/api/v2/market-data/instruments/search" {
+			fmt.Fprint(w, `{"results":[{"instrumentId":11,"symbol":"DUP","displayName":"One"},{"instrumentId":7,"symbol":"OTHER"},{"instrumentId":22,"symbol":"dup","displayName":"Two"}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"items":[]}`)
+	})
+	cache := NewSymbolCache("")
+	in, err := c.Resolve(context.Background(), cache, "Dup")
+	if err == nil || in.ID != 0 {
+		t.Fatalf("%+v %v", in, err)
+	}
+	for _, want := range []string{"ambiguous", "11 (One)", "22 (Two)", "numeric id"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("missing %q in %v", want, err)
+		}
+	}
+	for _, sym := range []string{"DUP", "OTHER"} {
+		if got, ok := cache.Lookup(sym); ok {
+			t.Fatalf("cached after ambiguity: %+v", got)
+		}
+	}
+}
+
+func TestResolveV2RepeatedIDIsUnique(t *testing.T) {
+	c, _ := newClient(t, func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/api/v2/market-data/instruments/search" {
+			fmt.Fprint(w, `{"results":[{"instrumentId":11,"symbol":"DUP"},{"instrumentId":11,"symbol":"dup"}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"items":[]}`)
+	})
+	if in, err := c.Resolve(context.Background(), NewSymbolCache(""), "DUP"); err != nil || in.ID != 11 {
+		t.Fatalf("%+v %v", in, err)
+	}
+}
+
 func TestResolveNotFound(t *testing.T) {
-	c, _ := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, `{"items":[{"instrumentId":5,"internalSymbolFull":"AAPL.X","displayname":"x"}]}`)
+	c, _ := newClient(t, func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/api/v2/market-data/instruments/search" {
+			fmt.Fprint(w, `{"results":[{"instrumentId":5,"symbol":"AAPL.X","displayName":"x"}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"items":[]}`)
 	})
 	_, err := c.Resolve(context.Background(), NewSymbolCache(""), "AAPL")
 	if err == nil || !strings.Contains(err.Error(), "not found") || !strings.Contains(err.Error(), "AAPL.X") {
