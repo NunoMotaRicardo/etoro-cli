@@ -24,7 +24,16 @@ type Route struct {
 	Partner      bool   `json:"partner,omitempty"`
 	Mutating     bool   `json:"mutating,omitempty"`
 	ReadOnlyPost bool   `json:"readOnlyPost,omitempty"`
+	// Unlisted marks a route kept from an earlier snapshot that neither public
+	// OpenAPI file lists; it is not evidence that eToro removed it.
+	Unlisted bool `json:"unlisted,omitempty"`
 }
+
+// eToro's public OpenAPI files (no key needed).
+const (
+	OpenAPIURL           = "https://api-portal.etoro.com/api-reference/openapi.json"
+	DeprecatedOpenAPIURL = "https://api-portal.etoro.com/api-reference/deprecated-openapi.json"
+)
 
 // Snapshot is a route list with provenance.
 type Snapshot struct {
@@ -32,7 +41,13 @@ type Snapshot struct {
 	APIVersion string  `json:"apiVersion"`
 	FetchedAt  string  `json:"fetchedAt"`
 	Routes     []Route `json:"routes"`
+
+	openAPI bool // parsed from an OpenAPI document
 }
+
+// IsOpenAPI reports whether the list was parsed from an OpenAPI document, which
+// does not carry everything a snapshot needs (see Refresh).
+func (s Snapshot) IsOpenAPI() bool { return s.openAPI }
 
 // Embedded returns the snapshot committed in specs/provider.
 func Embedded() (Snapshot, error) { return Parse(provider.RoutesSnapshot) }
@@ -129,10 +144,61 @@ func Parse(data []byte) (Snapshot, error) {
 		if s.Source == "" {
 			s.Source = "OpenAPI document"
 		}
+		s.openAPI = true
 		sortRoutes(s.Routes)
 		return s, nil
 	}
 	return s, fmt.Errorf("unrecognised route list format (want snapshot, MCP get-all-routes or OpenAPI JSON)")
+}
+
+// WithDeprecated adds the routes of eToro's deprecated OpenAPI file to s, all
+// flagged deprecated.
+func (s Snapshot) WithDeprecated(dep Snapshot) Snapshot {
+	s.Routes = append([]Route(nil), s.Routes...)
+	at := map[string]int{}
+	for i, r := range s.Routes {
+		at[key(r)] = i
+	}
+	for _, r := range dep.Routes {
+		r.Deprecated = true
+		if i, ok := at[key(r)]; ok {
+			s.Routes[i].Deprecated = true
+			continue
+		}
+		s.Routes = append(s.Routes, r)
+	}
+	s.Source = "eToro public OpenAPI (openapi.json, deprecated-openapi.json)"
+	sortRoutes(s.Routes)
+	return s
+}
+
+// Refresh builds the next snapshot from a list converted from OpenAPI. What the
+// conversion cannot tell is taken from prev: readOnlyPost (and partner) stay on
+// the same method and path and are never inferred for other routes, and routes
+// missing from next are kept and marked unlisted.
+func Refresh(prev, next Snapshot) Snapshot {
+	pm := map[string]Route{}
+	for _, r := range prev.Routes {
+		pm[key(r)] = r
+	}
+	var out []Route
+	for _, r := range next.Routes {
+		if o, ok := pm[key(r)]; ok {
+			if o.ReadOnlyPost && r.Method == "POST" {
+				r.ReadOnlyPost, r.Mutating = true, false
+			}
+			r.Partner = r.Partner || o.Partner
+			delete(pm, key(r))
+		}
+		out = append(out, r)
+	}
+	for _, r := range pm {
+		r.Unlisted = true
+		out = append(out, r)
+	}
+	sortRoutes(out)
+	next.Routes = out
+	return next
 }
 
 func sortRoutes(r []Route) {
@@ -252,6 +318,9 @@ func Compare(prev, next Snapshot) Diff {
 	}
 	for k, r := range pm {
 		if _, ok := nm[k]; !ok {
+			if r.Unlisted {
+				r.Summary = "[unlisted] " + r.Summary // first: long rows are cut
+			}
 			d.Removed = append(d.Removed, k+"  "+r.Summary)
 		}
 	}

@@ -7,7 +7,11 @@ change to a flag or exit code bumps the minor version and is marked **BREAKING**
 
 ## [Unreleased]
 
+### Added
+- `routes --deprecated <file|url>` merges eToro's deprecated OpenAPI file into `--diff --against` or `--from`; `routes --from` also takes a URL. `routes --help` and the `--diff` error name eToro's public OpenAPI URLs.
+
 ### Changed
+- Route snapshot refreshed from eToro's public OpenAPI v1.441.0 (was v1.415.0 from the eToro MCP): the same 159 routes; the 15 in the deprecated file are now flagged `[deprecated]` (3 before), and 8 that neither public file lists are kept and flagged `[unlisted]`. Converting an OpenAPI file with `--snapshot` now needs `--deprecated` and keeps the read-only POST flags of the current snapshot.
 - **BREAKING:** `order limit` uses `POST /api/v2/trading/execution[/demo]/orders` (`orderType: mit`, `--rate` as `triggerRate`), with the same stop-loss rules and "accepted" reporting as `trade open`.
 - **BREAKING:** `order cancel --kind open|limit` uses `DELETE /api/v2/trading/execution[/demo]/orders/{orderId}` and then checks `orders:lookup`: it reports cancelled, in progress or not yet confirmed, and exits 1 if the order had already executed. `--kind close` stays on v1; after an unclear answer it reads `close-orders/{orderId}` instead of the portfolio and exits 5 if that cannot settle it.
 - `trade close` shows the close `orderId`; after an unclear answer, a new close order seen in the portfolio is checked through `close-orders/{orderId}` (a rejected or cancelled one exits 1), and close orders that were already pending no longer count as this request landing.

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/NunoMotaRicardo/etoro-cli/internal/routes"
 	"github.com/NunoMotaRicardo/etoro-cli/internal/secrets"
 )
 
@@ -338,6 +339,47 @@ func TestRoutesDiffAgainstFile(t *testing.T) {
 	}
 	if c := h.run("routes", "--diff"); c != ExitUsage {
 		t.Fatalf("%d", c)
+	}
+}
+
+func TestRoutesSnapshotFromOpenAPI(t *testing.T) {
+	h := newHarness(t, "", baseHandler)
+	dir := t.TempDir()
+	file := func(name, body string) string {
+		f := filepath.Join(dir, name)
+		if err := os.WriteFile(f, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	main := file("main.json", `{"info":{"version":"v9"},"paths":{"/api/v2/trading/info/costs":{"post":{"summary":"Costs"}}}}`)
+	dep := file("dep.json", `{"paths":{"/api/v1/old":{"get":{"summary":"Old"}}}}`)
+	if c := h.run("routes", "--from", main, "--snapshot"); c != ExitUsage {
+		t.Fatalf("needs --deprecated: %d", c)
+	}
+	if c := h.run("routes", "--deprecated", dep); c != ExitUsage {
+		t.Fatalf("%d", c)
+	}
+	h.out.Reset()
+	if c := h.run("routes", "--from", main, "--deprecated", dep, "--snapshot"); c != 0 {
+		t.Fatalf("%d %s", c, h.err.String())
+	}
+	s, err := routes.Parse(h.out.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := s.Match("POST", "/api/v2/trading/info/costs"); !ok || !r.ReadOnlyPost || r.Mutating {
+		t.Fatalf("read-only flag not carried: %+v", r)
+	}
+	if r, ok := s.Match("GET", "/old"); !ok || !r.Deprecated {
+		t.Fatalf("deprecated: %+v", r)
+	}
+	if c := h.run("routes", "--diff", "--against", main, "--deprecated", dep); c != 0 || !strings.Contains(h.out.String(), "added upstream (1)") {
+		t.Fatalf("%d %s", c, h.out.String())
+	}
+	h.err.Reset()
+	if c := h.run("routes", "--diff"); c != ExitUsage || !strings.Contains(h.err.String(), routes.OpenAPIURL) || !strings.Contains(h.err.String(), routes.DeprecatedOpenAPIURL) {
+		t.Fatalf("%d %s", c, h.err.String())
 	}
 }
 

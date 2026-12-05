@@ -1,7 +1,7 @@
 {
-  "source": "eToro MCP get-all-routes",
-  "apiVersion": "v1.415.0",
-  "fetchedAt": "2026-11-13",
+  "source": "eToro public OpenAPI (openapi.json, deprecated-openapi.json)",
+  "apiVersion": "v1.441.0",
+  "fetchedAt": "2026-12-05",
   "routes": [
     {
       "id": "getAgentPortfolios",
@@ -99,43 +99,50 @@
       "id": "getPriceCandles",
       "method": "GET",
       "path": "/api/v1/data/instruments/{instrumentId}/candles",
-      "summary": "Get price candles for an instrument"
+      "summary": "Get price candles for an instrument",
+      "unlisted": true
     },
     {
       "id": "getPriceCandleCoverage",
       "method": "GET",
       "path": "/api/v1/data/instruments/{instrumentId}/candles/coverage",
-      "summary": "Get where price candles exist for an instrument"
+      "summary": "Get where price candles exist for an instrument",
+      "unlisted": true
     },
     {
       "id": "getClosedPositionEventsHistory",
       "method": "GET",
       "path": "/api/v1/data/positions/closed-events/history",
-      "summary": "Get the caller's closed position event history counts"
+      "summary": "Get the caller's closed position event history counts",
+      "unlisted": true
     },
     {
       "id": "getStockbackPayments",
       "method": "GET",
       "path": "/api/v1/data/stockback/payments",
-      "summary": "Get Stockback Payments"
+      "summary": "Get Stockback Payments",
+      "unlisted": true
     },
     {
       "id": "getStockbackPromoStatus",
       "method": "GET",
       "path": "/api/v1/data/stockback/promo-status",
-      "summary": "Get the caller's StockBack/Cashback promo status"
+      "summary": "Get the caller's StockBack/Cashback promo status",
+      "unlisted": true
     },
     {
       "id": "listStrategyPrompts",
       "method": "GET",
       "path": "/api/v1/data/strategy-prompts",
-      "summary": "List published strategy prompts"
+      "summary": "List published strategy prompts",
+      "unlisted": true
     },
     {
       "id": "getStrategyPrompt",
       "method": "GET",
       "path": "/api/v1/data/strategy-prompts/{id}",
-      "summary": "Get one published strategy prompt"
+      "summary": "Get one published strategy prompt",
+      "unlisted": true
     },
     {
       "id": "getImpressionsTopassetsUserByGcid",
@@ -147,7 +154,8 @@
       "id": "getKeydataByApplication",
       "method": "GET",
       "path": "/api/v1/keydata/{application}",
-      "summary": "Get application key data"
+      "summary": "Get application key data",
+      "unlisted": true
     },
     {
       "id": "getMarketDataExchanges",
@@ -408,6 +416,7 @@
       "method": "POST",
       "path": "/api/v1/trading/execution/demo/limit-orders",
       "summary": "Place demo limit order (market-if-touched)",
+      "deprecated": true,
       "mutating": true
     },
     {
@@ -415,6 +424,7 @@
       "method": "DELETE",
       "path": "/api/v1/trading/execution/demo/limit-orders/{orderId}",
       "summary": "Cancel pending demo limit order",
+      "deprecated": true,
       "mutating": true
     },
     {
@@ -436,6 +446,7 @@
       "method": "POST",
       "path": "/api/v1/trading/execution/demo/market-open-orders/by-amount",
       "summary": "Open demo order by amount",
+      "deprecated": true,
       "mutating": true
     },
     {
@@ -443,6 +454,7 @@
       "method": "POST",
       "path": "/api/v1/trading/execution/demo/market-open-orders/by-units",
       "summary": "Open demo market order by units",
+      "deprecated": true,
       "mutating": true
     },
     {
@@ -450,6 +462,7 @@
       "method": "DELETE",
       "path": "/api/v1/trading/execution/demo/market-open-orders/{orderId}",
       "summary": "Cancel pending demo open order",
+      "deprecated": true,
       "mutating": true
     },
     {
@@ -457,6 +470,7 @@
       "method": "POST",
       "path": "/api/v1/trading/execution/limit-orders",
       "summary": "Place limit order (market-if-touched)",
+      "deprecated": true,
       "mutating": true
     },
     {
@@ -464,6 +478,7 @@
       "method": "DELETE",
       "path": "/api/v1/trading/execution/limit-orders/{orderId}",
       "summary": "Cancel pending limit order",
+      "deprecated": true,
       "mutating": true
     },
     {
@@ -485,6 +500,7 @@
       "method": "POST",
       "path": "/api/v1/trading/execution/market-open-orders/by-amount",
       "summary": "Open market order by cash amount",
+      "deprecated": true,
       "mutating": true
     },
     {
@@ -492,6 +508,7 @@
       "method": "POST",
       "path": "/api/v1/trading/execution/market-open-orders/by-units",
       "summary": "Open market order by units",
+      "deprecated": true,
       "mutating": true
     },
     {
@@ -499,6 +516,7 @@
       "method": "DELETE",
       "path": "/api/v1/trading/execution/market-open-orders/{orderId}",
       "summary": "Cancel pending open order",
+      "deprecated": true,
       "mutating": true
     },
     {
@@ -537,7 +555,8 @@
       "id": "getTradingInfoDemoOrdersByOrderId",
       "method": "GET",
       "path": "/api/v1/trading/info/demo/orders/{orderId}",
-      "summary": "Get order information"
+      "summary": "Get order information",
+      "deprecated": true
     },
     {
       "id": "getTradingInfoDemoPnl",
@@ -567,7 +586,8 @@
       "id": "getTradingInfoRealOrdersByOrderId",
       "method": "GET",
       "path": "/api/v1/trading/info/real/orders/{orderId}",
-      "summary": "Get order information"
+      "summary": "Get order information",
+      "deprecated": true
     },
     {
       "id": "getTradingInfoRealPnl",
