@@ -51,6 +51,35 @@ func (a *App) write(cmd *cobra.Command, method, path string, q []etoro.KV, body 
 	return v, resp.Body, nil
 }
 
+// writeOnce runs a gated call that moves money with trade semantics: refused
+// outside the environment it belongs to before the gate, sent once (resent only
+// on 429), and an unclear outcome exits 5 saying the thing MAY exist.
+func (a *App) writeOnce(cmd *cobra.Command, method, path string, body any, summary, mayExist string) (any, []byte, error) {
+	cl, env, err := a.client()
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := cl.GuardRequest(method, etoro.NormalizePath(path)); err != nil {
+		return nil, nil, a.apiErr(err)
+	}
+	if err := a.gate(env, summary); err != nil {
+		return nil, nil, err
+	}
+	b, err := jsonMarshal(body)
+	if err != nil {
+		return nil, nil, err
+	}
+	res, err := cl.PlaceTrade(cmd.Context(), etoro.Request{Method: method, Path: path, Body: b}, nil)
+	if err != nil {
+		return nil, nil, a.apiErr(err)
+	}
+	if res.Outcome != etoro.OutcomePlaced {
+		return nil, nil, fail(ExitAmbiguous, "%s (%s): %s. Do NOT re-run this command", res.Cause, res.Detail, mayExist)
+	}
+	v, _ := etoro.Decode(res.Resp.Body)
+	return v, res.Resp.Body, nil
+}
+
 func (a *App) done(msg string, raw []byte) error {
 	if a.fRaw {
 		return a.printBody(raw)
@@ -461,8 +490,9 @@ func (a *App) cmdSubportfolios() *cobra.Command {
 			if desc != "" {
 				body["agentPortfolioDescription"] = desc
 			}
-			v, raw, err := a.write(cmd, "POST", "/api/v2/agent-portfolios", nil, body,
-				fmt.Sprintf("create agent portfolio %q investing $%s from your balance, scopes %s", name, fmtNum(amount), strings.Join(sc, ",")))
+			v, raw, err := a.writeOnce(cmd, "POST", "/api/v2/agent-portfolios", body,
+				fmt.Sprintf("create agent portfolio %q investing $%s of REAL money from your balance, scopes %s", name, fmtNum(amount), strings.Join(sc, ",")),
+				"the sub-portfolio MAY exist (and its funds may have left your balance): check `etoro-cli subportfolios`")
 			if err != nil {
 				return err
 			}
