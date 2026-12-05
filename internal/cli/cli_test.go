@@ -183,14 +183,14 @@ func TestRealWithoutKeysAndEnvGuard(t *testing.T) {
 	if c := h.run("--real", "portfolio"); c != ExitAuth {
 		t.Fatalf("real keys missing: exit %d %s", c, h.err.String())
 	}
-	if c := h.run("api", "POST", "/trading/execution/market-open-orders/by-amount", "--body", "{}", "--yes"); c != ExitUsage || !strings.Contains(h.err.String(), "refusing") {
+	if c := h.run("api", "POST", "/api/v2/trading/execution/orders", "--body", "{}", "--yes"); c != ExitUsage || !strings.Contains(h.err.String(), "refusing") {
 		t.Fatalf("real path with demo env must be refused: %d %s", c, h.err.String())
 	}
 	if h.posts != 0 {
 		t.Fatal("refused call hit the server")
 	}
 	h2 := newHarness(t, "real", baseHandler)
-	if c := h2.run("api", "POST", "/trading/execution/demo/limit-orders", "--body", "{}", "--yes"); c != ExitUsage {
+	if c := h2.run("api", "POST", "/api/v2/trading/execution/demo/orders", "--body", "{}", "--yes"); c != ExitUsage {
 		t.Fatalf("demo path with real env: %d %s", c, h2.err.String())
 	}
 }

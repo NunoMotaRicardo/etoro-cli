@@ -20,8 +20,8 @@ Global flags: `--real` `--profile <name>` (or `ETORO_PROFILE`; required once mor
 ## Trading (all need `--yes`; real also `--real`)
 - `trade open <SYM|id> --buy|--sell (--amount USD | --units N) [--leverage N] [--sl R] [--tp R] [--tsl]` (`--sell` = short; it, leverage >1 and `--tsl` need `--sl`). "accepted" is not "executed": verify with `portfolio`
 - `trade close <positionId> [--units N]`
-- `order limit <SYM|id> --buy|--sell --rate R (--amount|--units) [--leverage N --sl R --tp R]`
-- `order cancel <orderId> --kind open|close|limit`
+- `order limit <SYM|id> --buy|--sell --rate R (--amount|--units) [--leverage N --sl R --tp R --tsl]` (same `--sl` rules as `trade open`)
+- `order cancel <orderId> --kind open|close|limit` "accepted ... not yet confirmed" means check again before telling the user it is cancelled
 - Outcomes: `ok: ... id N` (exit 0); landed after unclear answer (exit 0); did not land (exit 1); unknown (exit 5, never resend).
 
 ## Social and lists

@@ -200,10 +200,7 @@ func (o *orderFlags) validate(cmd *cobra.Command, withRate bool) error {
 	if withRate && o.rate <= 0 {
 		return fail(ExitUsage, "--rate is required for limit orders")
 	}
-	if o.tsl && !cmd.Flags().Changed("sl") {
-		return fail(ExitUsage, "--tsl needs --sl")
-	}
-	return nil
+	return o.requireStop(cmd)
 }
 
 // requireStop rejects, before anything is sent, the orders eToro only accepts
@@ -229,9 +226,10 @@ func (o *orderFlags) requireStop(cmd *cobra.Command) error {
 	return nil
 }
 
-// v2Body builds the body of a v2 open order. instrumentId is sent, never symbol,
-// and settlementType is left to eToro.
-func (o *orderFlags) v2Body(cmd *cobra.Command, in etoro.Instrument) (map[string]any, string) {
+// body builds a v2 open order: at market, or market-if-touched at --rate when
+// limit is set. instrumentId is sent, never symbol, and settlementType is left
+// to eToro.
+func (o *orderFlags) body(cmd *cobra.Command, in etoro.Instrument, limit bool) (map[string]any, string) {
 	b := map[string]any{"action": "open", "transaction": "buy", "instrumentId": in.ID, "orderType": "mkt", "leverage": o.leverage}
 	if o.sell {
 		b["transaction"] = "sellShort"
@@ -244,6 +242,10 @@ func (o *orderFlags) v2Body(cmd *cobra.Command, in etoro.Instrument) (map[string
 		b["units"] = o.units
 		size = "units " + fmtNum(o.units)
 	}
+	if limit {
+		b["orderType"], b["triggerRate"] = "mit", o.rate
+		size += " at rate " + fmtNum(o.rate)
+	}
 	if cmd.Flags().Changed("sl") {
 		b["stopLossRate"] = o.sl
 		size += " SL " + fmtNum(o.sl)
@@ -254,35 +256,6 @@ func (o *orderFlags) v2Body(cmd *cobra.Command, in etoro.Instrument) (map[string
 	}
 	if cmd.Flags().Changed("tp") {
 		b["takeProfitRate"] = o.tp
-		size += " TP " + fmtNum(o.tp)
-	}
-	return b, size
-}
-
-func (o *orderFlags) body(cmd *cobra.Command, in etoro.Instrument, withRate bool) (map[string]any, string) {
-	b := map[string]any{"InstrumentID": in.ID, "IsBuy": o.buy, "Leverage": o.leverage}
-	size := ""
-	if cmd.Flags().Changed("amount") {
-		b["Amount"] = o.amount
-		size = "amount $" + fmtNum(o.amount)
-	} else {
-		b["AmountInUnits"] = o.units
-		size = "units " + fmtNum(o.units)
-	}
-	if withRate {
-		b["Rate"] = o.rate
-		size += " at rate " + fmtNum(o.rate)
-	}
-	if cmd.Flags().Changed("sl") {
-		b["StopLossRate"] = o.sl
-		size += " SL " + fmtNum(o.sl)
-		if o.tsl {
-			b["IsTslEnabled"] = true
-			size += " (trailing)"
-		}
-	}
-	if cmd.Flags().Changed("tp") {
-		b["TakeProfitRate"] = o.tp
 		size += " TP " + fmtNum(o.tp)
 	}
 	return b, size
@@ -302,26 +275,33 @@ func sideWord(buy bool) string {
 	return "SELL"
 }
 
+// tradeReport renders the result of a v1 close order or close-order cancel.
 func (a *App) tradeReport(res etoro.TradeResult, verb string) error {
+	check := "`etoro-cli portfolio`"
 	switch res.Outcome {
 	case etoro.OutcomePlaced:
-		id := res.ID
-		if id == "" {
-			id = "(no id in response)"
+		id := "(no id in response)"
+		if res.ID != "" {
+			id = res.ID
 		}
-		fmt.Fprintf(a.Out, "ok: %s accepted, id %s. Verify with `etoro-cli portfolio`.\n", verb, id)
+		fmt.Fprintf(a.Out, "ok: %s accepted, orderId %s. Verify with %s.\n", verb, id, check)
 		if a.fRaw && res.Resp != nil {
-			a.Out.Write(res.Resp.Body)
-			fmt.Fprintln(a.Out)
+			return a.printBody(res.Resp.Body)
 		}
 		return nil
 	case etoro.OutcomeFound:
-		fmt.Fprintf(a.Out, "ok: response was unclear (%s) but the portfolio shows the %s landed: %s. Nothing was resent.\n", res.Cause, verb, res.Detail)
+		shows := res.Detail
+		if res.Source == "" {
+			shows = fmt.Sprintf("the portfolio shows the %s landed: %s", verb, res.Detail)
+		}
+		fmt.Fprintf(a.Out, "ok: response was unclear (%s) but %s. Nothing was resent.\n", res.Cause, shows)
 		return nil
+	case etoro.OutcomeRejected:
+		return fail(ExitError, "%s did not go through: %s (the first response was unclear: %s). Nothing was resent; check %s", verb, res.Detail, res.Cause, check)
 	case etoro.OutcomeNotFound:
-		return fail(ExitError, "%s did not land: response was unclear (%s) and the portfolio shows no trace (%s). It was NOT resent; check `etoro-cli portfolio`, and only then ask whether to send it again as a new trade", verb, res.Cause, res.Detail)
+		return fail(ExitError, "%s did not land: response was unclear (%s); %s. It was NOT resent; check %s, and only then ask whether to send it again", verb, res.Cause, res.Detail, check)
 	default:
-		return fail(ExitAmbiguous, "%s outcome unknown (%s; %s). Do NOT resend. Run `etoro-cli portfolio` and look for it before doing anything else", verb, res.Cause, res.Detail)
+		return fail(ExitAmbiguous, "%s outcome unknown (%s; %s). Do NOT resend. Run %s and look for it before doing anything else", verb, res.Cause, res.Detail, check)
 	}
 }
 
@@ -347,6 +327,30 @@ func (a *App) orderReport(cl *etoro.Client, res etoro.TradeResult, verb string) 
 	}
 }
 
+// cancelReport renders the result of a v2 cancellation.
+func (a *App) cancelReport(cl *etoro.Client, res etoro.TradeResult) error {
+	check := fmt.Sprintf("`etoro-cli api GET %s -q orderId=%s`", cl.LookupPath(), res.ID)
+	switch res.Outcome {
+	case etoro.OutcomePlaced:
+		fmt.Fprintf(a.Out, "ok: cancellation request for order %s accepted; %s. Check again with %s.\n", res.ID, res.Detail, check)
+		if a.fRaw && res.Resp != nil {
+			return a.printBody(res.Resp.Body)
+		}
+		return nil
+	case etoro.OutcomeFound:
+		fmt.Fprintf(a.Out, "ok: response was unclear (%s) but %s. Nothing was resent.\n", res.Cause, res.Detail)
+		return nil
+	case etoro.OutcomeNotFound:
+		why := "the request was accepted"
+		if res.Cause != "" {
+			why = "response was unclear (" + res.Cause + ")"
+		}
+		return fail(ExitError, "order %s was not cancelled: %s; %s. Nothing was resent; check %s", res.ID, why, res.Detail, check)
+	default:
+		return fail(ExitAmbiguous, "cancellation of order %s unknown (%s; %s). Do NOT resend. Check %s before doing anything else", res.ID, res.Cause, res.Detail, check)
+	}
+}
+
 func (a *App) cmdTrade() *cobra.Command {
 	t := &cobra.Command{Use: "trade", Short: "Open or close positions (needs --yes)"}
 	of := &orderFlags{}
@@ -358,9 +362,6 @@ func (a *App) cmdTrade() *cobra.Command {
 			if err := of.validate(cmd, false); err != nil {
 				return err
 			}
-			if err := of.requireStop(cmd); err != nil {
-				return err
-			}
 			cl, env, err := a.client()
 			if err != nil {
 				return err
@@ -369,7 +370,7 @@ func (a *App) cmdTrade() *cobra.Command {
 			if err != nil {
 				return a.apiErr(err)
 			}
-			body, size := of.v2Body(cmd, in)
+			body, size := of.body(cmd, in, false)
 			if err := a.gate(env, fmt.Sprintf("%s %s, %s, leverage x%d", sideWord(of.buy), label(in, args[0]), size, of.leverage)); err != nil {
 				return err
 			}
@@ -433,8 +434,8 @@ func (a *App) cmdTrade() *cobra.Command {
 				return err
 			}
 			b, _ := jsonMarshal(body)
-			res, err := cl.PlaceTrade(cmd.Context(), etoro.Request{Method: "POST", Path: a.execPath(env, "market-close-orders/positions/"+pid), Body: b},
-				etoro.CloseMatcher(pid, partial, have))
+			res, err := cl.PlaceClose(cmd.Context(), etoro.Request{Method: "POST", Path: a.execPath(env, "market-close-orders/positions/"+pid), Body: b},
+				pid, partial, have, etoro.PortfolioIDs(cp))
 			if err != nil {
 				return a.apiErr(err)
 			}
@@ -451,7 +452,7 @@ func (a *App) cmdOrder() *cobra.Command {
 	of := &orderFlags{}
 	limit := &cobra.Command{
 		Use:   "limit <SYMBOL|id> --buy|--sell --rate R --amount N|--units N",
-		Short: "Place a limit order that triggers at --rate",
+		Short: "Order that triggers at --rate (market-if-touched; --sell, --leverage >1 and --tsl need --sl)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := of.validate(cmd, true); err != nil {
@@ -474,12 +475,11 @@ func (a *App) cmdOrder() *cobra.Command {
 				baseline = etoro.PortfolioIDs(cp)
 			}
 			b, _ := jsonMarshal(body)
-			res, err := cl.PlaceTrade(cmd.Context(), etoro.Request{Method: "POST", Path: a.execPath(env, "limit-orders"), Body: b},
-				etoro.OpenMatcher(in.ID, of.buy, baseline, ""))
+			res, err := cl.PlaceOrder(cmd.Context(), b, etoro.OpenMatcher(in.ID, of.buy, baseline, ""))
 			if err != nil {
 				return a.apiErr(err)
 			}
-			return a.tradeReport(res, "limit order")
+			return a.orderReport(cl, res, "limit order")
 		},
 	}
 	of.bind(limit, true)
@@ -490,8 +490,7 @@ func (a *App) cmdOrder() *cobra.Command {
 		Short: "Cancel a pending order",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			tail := map[string]string{"open": "market-open-orders/", "close": "market-close-orders/", "limit": "limit-orders/"}[kind]
-			if tail == "" {
+			if kind != "open" && kind != "close" && kind != "limit" {
 				return fail(ExitUsage, "--kind must be open, close or limit")
 			}
 			if _, err := strconv.ParseInt(args[0], 10, 64); err != nil {
@@ -504,11 +503,18 @@ func (a *App) cmdOrder() *cobra.Command {
 			if err := a.gate(env, fmt.Sprintf("cancel %s order %s", kind, args[0])); err != nil {
 				return err
 			}
-			res, err := cl.PlaceTrade(cmd.Context(), etoro.Request{Method: "DELETE", Path: a.execPath(env, tail+args[0])}, etoro.CancelMatcher(args[0]))
+			if kind == "close" {
+				res, err := cl.CancelCloseOrder(cmd.Context(), a.execPath(env, "market-close-orders/"+args[0]), args[0])
+				if err != nil {
+					return a.apiErr(err)
+				}
+				return a.tradeReport(res, "cancellation")
+			}
+			res, err := cl.CancelOrder(cmd.Context(), args[0])
 			if err != nil {
 				return a.apiErr(err)
 			}
-			return a.tradeReport(res, "cancellation")
+			return a.cancelReport(cl, res)
 		},
 	}
 	cancel.Flags().StringVar(&kind, "kind", "", "open, close or limit (required)")

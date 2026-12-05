@@ -62,6 +62,7 @@ type TradeResult struct {
 	Resp    *Response
 	ID      string // order id when the response carried one
 	Ref     string // referenceId of a v2 order
+	Source  string // what settled an unclear answer when not the portfolio
 	Detail  string
 	Cause   string
 }
@@ -194,20 +195,6 @@ func CloseMatcher(positionID string, partial bool, baselineUnits float64) Matche
 			return false, "position " + positionID + " is still open"
 		}
 		return true, "position " + positionID + " is no longer open"
-	}
-}
-
-// CancelMatcher checks an order is gone from every order list.
-func CancelMatcher(orderID string) Matcher {
-	return func(cp map[string]any) (bool, string) {
-		for _, list := range [][]map[string]any{OpenOrders(cp), LimitOrders(cp), CloseOrders(cp)} {
-			for _, o := range list {
-				if Str(o, "orderId", "orderID") == orderID {
-					return false, "order " + orderID + " is still pending"
-				}
-			}
-		}
-		return true, "order " + orderID + " is no longer pending"
 	}
 }
 

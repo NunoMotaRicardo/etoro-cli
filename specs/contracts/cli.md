@@ -45,9 +45,9 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 | `portfolio` / `pnl` | credit, unrealized PnL, positions, pending orders (open/limit/close); `pnl` adds per-position PnL |
 | `history --since YYYY-MM-DD [--page N --page-size N]` | trade history; the real endpoint needs a real key (clear message on `InsufficientPermissions`) |
 | `trade open <SYM\|id> --buy\|--sell (--amount N\|--units N) [--leverage N] [--sl R] [--tp R] [--tsl]` | market order (v2 `orders`, see below); leverage default 1; SL/TP only if given; `--sell` (short), `--leverage` >1 and `--tsl` require `--sl` (exit 2 before any request) |
-| `trade close <positionId> [--units N]` | close by position id; full unless `--units` |
-| `order limit <SYM\|id> --buy\|--sell --rate R (--amount\|--units) ...` | market-if-touched order |
-| `order cancel <orderId> --kind open\|close\|limit` | cancel pending order |
+| `trade close <positionId> [--units N]` | close by position id; full unless `--units`; prints the close `orderId` |
+| `order limit <SYM\|id> --buy\|--sell --rate R (--amount\|--units) ...` | market-if-touched order (v2 `orders`, `orderType: mit`, `triggerRate` = `--rate`); same stop-loss rules as `trade open` |
+| `order cancel <orderId> --kind open\|close\|limit` | cancel pending order; `open` and `limit` both use the v2 order DELETE, `close` the v1 close-order DELETE |
 | `watchlists`, `watchlists show <id>`, `create <name>`, `rename <id> <name>`, `delete <id>`, `items add\|remove <id> <SYM\|id>... [--type Instrument\|Person]` | watchlists |
 | `people <username>...` | profiles/CIDs |
 | `investors search [--period P --sort S --popular -q k=v]`, `investor <user> gain\|portfolio\|tradeinfo` | popular investors |
@@ -65,9 +65,13 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 
 ## Trade handling (at-most-once)
 - Trade POST/DELETE under `/trading/execution/`, copy-trading writes, `PATCH` of a position (`/trading/[demo/]positions/{id}`), the money-moving POSTs above and `subportfolios create` are sent once (via `api` the kind is chosen by method and path). Retried only on 429 (waits 15, 30, 60 s, max 3). Calls are spaced at least 3 s apart (persisted across processes).
+- `order limit` is the same request with `orderType: mit` and `triggerRate` (`limitRate` is for limitIOC only), reconciled the same way.
 - `trade open`: `POST /api/v2/trading/execution[/demo]/orders` with `action: open`, `transaction: buy|sellShort`, `instrumentId` (never `symbol`), `orderType: mkt`, `leverage`, `amount` + `orderCurrency: usd` or `units`, optional `stopLossRate`, `takeProfitRate`, `stopLossType: trailing`; `settlementType` omitted. A 200 means accepted, not executed: output says so with `orderId` and `referenceId` (the `x-request-id` sent; the same on 429 retries).
 - Unclear answer to a v2 order (the cases below, or a 2xx without `orderId`): wait about 10 s, `GET /api/v2/trading/info/[demo/]orders:lookup?referenceId=`. `status.id` 3, 5: executed, exit 0. 1, 2, 11, 12: pending, exit 0. 4, 10: rejected, exit 1 with `errorCode`/`errorMessage`. 404 or empty: did not land, exit 1. Anything else: exit 5. Only if the lookup request itself fails is the portfolio matched as below.
-- Other trades. Timeout, reset, 502/503/504, non-JSON 5xx or unparseable 2xx: wait about 10 s, read the PnL endpoint and look for the trade (new position/order for instrument+side; position gone for close; order gone for cancel). Found: exit 0 and say so. Not found: exit 1 "did not land, not resent". Read failed: exit 5.
+- `order cancel --kind open|limit`: `DELETE /api/v2/trading/execution[/demo]/orders/{orderId}`, then `orders:lookup?orderId=`. A 200 only means the request was accepted: `status.id` 7, 9 cancelled, 6 in progress, 3 already executed (exit 1), anything else or a failed lookup "not yet confirmed" (exit 0). After an unclear answer: 7, 9, 6 exit 0; 1, 2, 3, 4, 5, 8, 10, 11, 12 exit 1 (not cancelled); 404, failed lookup or other: exit 5. The DELETE is never resent.
+- `order cancel --kind close`: v1 DELETE; after an unclear answer `GET /trading/info/{real|demo}/close-orders/{orderId}`, judged by `statusID` with the same values; no portfolio guessing.
+- `trade close` after an unclear answer: portfolio match; a close order for the position that was not pending before is read through `close-orders/{orderId}`: `statusID` 1, 2, 3, 5, 11 exit 0; 4, 6, 7, 8, 9, 10 exit 1.
+- Other trades. Timeout, reset, 502/503/504, non-JSON 5xx or unparseable 2xx: wait about 10 s, read the PnL endpoint and look for the trade (new position/order for instrument+side; position gone or a new close order for close). Found: exit 0 and say so. Not found: exit 1 "did not land, not resent". Read failed: exit 5.
 - 4xx (except 429) and 5xx with a JSON body: error shown, exit 1, never resent.
 
 ## Read handling
