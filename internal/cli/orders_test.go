@@ -140,9 +140,9 @@ func TestTradeOpenReconcilesByReferenceID(t *testing.T) {
 		{"trigger", 200, status(12, ""), 0, []string{"pending"}},
 		{"rejected", 200, status(4, rejected), ExitError, []string{"rejected", "604", "insufficient funds"}},
 		{"rejected partial", 200, status(10, rejected), ExitError, []string{"rejected", "insufficient funds"}},
-		{"404", 404, `{"title":"Order not found"}`, ExitError, []string{"did not land", "NOT resent"}},
-		{"empty", 200, ``, ExitError, []string{"did not land"}},
-		{"empty object", 200, `{}`, ExitError, []string{"did not land"}},
+		{"404", 404, `{"title":"Order not found"}`, ExitAmbiguous, []string{"Do NOT resend", "knows no such order"}},
+		{"empty", 200, ``, ExitAmbiguous, []string{"Do NOT resend"}},
+		{"empty object", 200, `{}`, ExitAmbiguous, []string{"Do NOT resend"}},
 		{"canceled", 200, status(7, ""), ExitAmbiguous, []string{"Do NOT resend"}},
 		{"unknown id", 200, status(99, ""), ExitAmbiguous, []string{"Do NOT resend"}},
 		{"no status", 200, `{"orderId":77}`, ExitAmbiguous, []string{"Do NOT resend"}},
@@ -183,6 +183,26 @@ func TestTradeOpenLookupFailureFallsBackToPortfolio(t *testing.T) {
 	h = newHarness(t, "demo", lostOrder(&sent{}, 500, `{"error":"down"}`, ""))
 	if c := h.run(args...); c != ExitAmbiguous || !strings.Contains(h.err.String(), "Do NOT resend") || h.posts != 1 {
 		t.Fatalf("unknown: exit %d %s", c, h.err.String())
+	}
+}
+
+func TestTradeOpenMissingLookupChecksPortfolio(t *testing.T) {
+	landed := `{"clientPortfolio":{"positions":[{"positionID":9,"instrumentID":1001,"isBuy":true,"openDateTime":"2999-01-01T00:00:00"}]}}`
+	// The portfolio is read before the order (baseline) too, so serve the position only afterwards.
+	s := &sent{}
+	base, after := lostOrder(s, 404, `{}`, `{"clientPortfolio":{"positions":[]}}`), lostOrder(s, 404, `{}`, landed)
+	reads := 0
+	h := newHarness(t, "demo", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/pnl") {
+			if reads++; reads > 1 {
+				after(w, r)
+				return
+			}
+		}
+		base(w, r)
+	})
+	if c := h.run("trade", "open", "AAPL", "--buy", "--amount", "10", "--yes"); c != 0 || !strings.Contains(h.out.String(), "position 9") || h.posts != 1 {
+		t.Fatalf("exit %d out=%s err=%s", c, h.out.String(), h.err.String())
 	}
 }
 
