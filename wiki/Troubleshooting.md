@@ -12,6 +12,8 @@
 | "refusing ... endpoint" (exit 2) | Path environment does not match the active one. Use `--real`, or a `/demo/` path. |
 | exit 4 | Add `--yes` after confirming with the user. |
 | exit 5 | Trade outcome unknown. Do not resend. Check `etoro-cli portfolio`. |
+| "... WAS created, but writing the token file failed" | Do not re-run. The token is in the `recovered-token-*` file named in the message (or on stdout with `--show-token`); move it and delete the recovery file. If the message says the secret is lost, delete that token and run `subportfolios token create`. |
+| "... WAS created, but no user token was found" | Do not re-run. Check `etoro-cli subportfolios`, then delete what was created or issue a new token with `subportfolios token create`. |
 | keyring errors | No secret service: the CLI falls back to a 0600 file. Set `ETORO_NO_KEYRING=1` to skip the keyring. |
 | symbol not found | `etoro-cli search <text>` and use the exact symbol or the numeric id. |
 | Output looks outdated | `etoro-cli version --check`; `etoro-cli routes --search <word>` shows what the snapshot knows; use `api` for new routes. |

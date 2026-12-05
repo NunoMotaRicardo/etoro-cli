@@ -64,6 +64,16 @@ func baseHandler(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.HasPrefix(r.URL.Path, "/api/v1/market-data/search"):
 		fmt.Fprint(w, `{"items":[{"instrumentId":1001,"internalSymbolFull":"AAPL","displayname":"Apple Inc","marketId":4}]}`)
+	case strings.Contains(r.URL.Path, "/history/candles/"):
+		fmt.Fprint(w, candlesJSON)
+	case strings.HasSuffix(r.URL.Path, "/market-data/instruments/history/closing-price"):
+		fmt.Fprint(w, closingJSON)
+	case r.Method == "POST" && r.URL.Path == "/api/v2/agent-portfolios":
+		w.WriteHeader(http.StatusCreated)
+		fmt.Fprint(w, agentPortfolioJSON)
+	case r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/user-tokens"):
+		w.WriteHeader(http.StatusCreated)
+		fmt.Fprint(w, userTokenJSON)
 	case strings.Contains(r.URL.Path, "/market-data/instruments/rates"):
 		fmt.Fprint(w, `{"rates":[{"instrumentID":1001,"bid":10.1,"ask":10.2,"lastExecution":10.15,"date":"2026-11-13T10:00:00Z"}]}`)
 	case strings.Contains(r.URL.Path, "/market-data/instruments"):

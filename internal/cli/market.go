@@ -187,8 +187,12 @@ func (a *App) cmdCandles() *cobra.Command {
 				return a.apiErr(err)
 			}
 			t := Table{Cols: []string{"date", "open", "high", "low", "close", "volume"}}
-			for _, o := range etoro.FindArray(v) {
-				t.Rows = append(t.Rows, []any{field(o, "fromDate", "date", "time"), field(o, "open"), field(o, "high"), field(o, "low"), field(o, "close"), field(o, "volume")})
+			// The response nests the candles in one group per instrument.
+			top, _ := v.(map[string]any)
+			for _, g := range etoro.Arr(top, "candles") {
+				for _, o := range etoro.Arr(g, "candles") {
+					t.Rows = append(t.Rows, []any{field(o, "fromDate"), field(o, "open"), field(o, "high"), field(o, "low"), field(o, "close"), field(o, "volume")})
+				}
 			}
 			return a.emit(&Doc{Tables: []Table{t}, Raw: [][]byte{raw}})
 		},
@@ -203,7 +207,7 @@ func (a *App) cmdCandles() *cobra.Command {
 func (a *App) cmdClosingPrices() *cobra.Command {
 	return &cobra.Command{
 		Use:   "closing-prices <SYMBOL|id>...",
-		Short: "Historical closing prices for instruments",
+		Short: "Last daily, weekly and monthly closing prices",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cl, _, err := a.client()
@@ -214,17 +218,61 @@ func (a *App) cmdClosingPrices() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			bodies, raws, err := cl.GetIDs(cmd.Context(), "/market-data/instruments/history/closing-price", "instrumentIds", ids(ins), nil, 100)
+			// The endpoint takes no parameters and returns every instrument.
+			v, raw, err := cl.Get(cmd.Context(), "/market-data/instruments/history/closing-price")
 			if err != nil {
 				return a.apiErr(err)
 			}
-			d := &Doc{Raw: raws}
-			for _, b := range bodies {
-				sub := autoDoc(b, nil)
-				d.KV = append(d.KV, sub.KV...)
-				d.Tables = append(d.Tables, sub.Tables...)
+			byID := map[int64]map[string]any{}
+			for _, o := range etoro.FindArray(v) {
+				if id, ok := etoro.Int(o, "instrumentId", "instrumentID"); ok {
+					byID[id] = o
+				}
 			}
-			return a.emit(d)
+			var found []etoro.Instrument
+			var unnamed []int64
+			var missing []string
+			seen := map[int64]bool{}
+			for _, in := range ins {
+				if seen[in.ID] {
+					continue
+				}
+				seen[in.ID] = true
+				if byID[in.ID] == nil {
+					missing = append(missing, label(in, strconv.FormatInt(in.ID, 10)))
+					continue
+				}
+				found = append(found, in)
+				if in.Symbol == "" {
+					unnamed = append(unnamed, in.ID)
+				}
+			}
+			if len(missing) > 0 {
+				msg := "no closing price returned for " + strings.Join(missing, ", ")
+				if len(found) == 0 && !a.fRaw {
+					return fail(ExitError, "%s", msg)
+				}
+				fmt.Fprintln(a.Err, "warning: "+msg)
+			}
+			if a.fRaw {
+				return a.emit(&Doc{Raw: [][]byte{raw}})
+			}
+			names := cl.Names(cmd.Context(), a.symbols(), unnamed)
+			t := Table{Cols: []string{"id", "symbol", "daily", "dailyDate", "weekly", "weeklyDate", "monthly", "monthlyDate"}}
+			for _, in := range found {
+				sym := in.Symbol
+				if sym == "" {
+					sym = names[in.ID]
+				}
+				row := []any{in.ID, sym}
+				prices := etoro.Obj(byID[in.ID], "closingPrices")
+				for _, period := range []string{"daily", "weekly", "monthly"} {
+					p := etoro.Obj(prices, period)
+					row = append(row, field(p, "price"), field(p, "date"))
+				}
+				t.Rows = append(t.Rows, row)
+			}
+			return a.emit(&Doc{Tables: []Table{t}})
 		},
 	}
 }

@@ -10,7 +10,7 @@ Global flags: `--real` `--profile <name>` (or `ETORO_PROFILE`; required once mor
 - `quote <SYM|id>...` bid, ask, last, time
 - `instrument <SYM|id>`
 - `candles <SYM|id> [--interval 1m|5m|10m|15m|30m|1h|4h|1d|1w] [--count N<=1000] [--dir asc|desc]`
-- `closing-prices <SYM|id>...`
+- `closing-prices <SYM|id>...` last daily, weekly, monthly close and date for the given instruments; missing ones are reported on stderr
 
 ## Account
 - `portfolio`: credit, positions (positionId, symbol, side, units, amount, leverage, openRate, SL, TP), orders (open/limit/close)
@@ -30,6 +30,7 @@ Global flags: `--real` `--profile <name>` (or `ETORO_PROFILE`; required once mor
 - `people <username>...`, `investors search [--period P --sort S --popular -q key=value]`, `investor <username> gain|portfolio|tradeinfo`
 - `curated-lists`, `recommendations [n]`
 - `subportfolios [list]`, `create --name N --amount USD --token-name T --scope demo:read|... (--token-file F|--show-token)`, `delete <id>`, `token create|delete`
+  - The user token is returned once; prefer `--token-file` (`--show-token` would put the secret in the chat). If create exits 1 saying something WAS created, never re-run it: relay the message to the user (do not read a `recovered-token-*` file).
 
 ## Any route
 - `routes [--search q] [--mutating]` list the snapshot; `routes --diff --against <file|url>` compare.
