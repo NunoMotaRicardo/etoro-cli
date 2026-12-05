@@ -44,7 +44,7 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 | `closing-prices <SYMBOL\|id>...` | last daily, weekly and monthly close and date. The route takes no parameters: one request, filtered locally to the requested instruments. Ids without data: warning on stderr; none with data: exit 1 |
 | `portfolio` / `pnl` | credit, unrealized PnL, positions, pending orders (open/limit/close); `pnl` adds per-position PnL |
 | `history --since YYYY-MM-DD [--page N --page-size N]` | trade history; the real endpoint needs a real key (clear message on `InsufficientPermissions`) |
-| `trade open <SYM\|id> --buy\|--sell (--amount N\|--units N) [--leverage N] [--sl R] [--tp R] [--tsl]` | market open; leverage default 1; SL/TP only if given |
+| `trade open <SYM\|id> --buy\|--sell (--amount N\|--units N) [--leverage N] [--sl R] [--tp R] [--tsl]` | market order (v2 `orders`, see below); leverage default 1; SL/TP only if given; `--sell` (short), `--leverage` >1 and `--tsl` require `--sl` (exit 2 before any request) |
 | `trade close <positionId> [--units N]` | close by position id; full unless `--units` |
 | `order limit <SYM\|id> --buy\|--sell --rate R (--amount\|--units) ...` | market-if-touched order |
 | `order cancel <orderId> --kind open\|close\|limit` | cancel pending order |
@@ -70,7 +70,9 @@ Applies to every symbol argument, trades and orders included. A numeric id is us
 
 ## Trade handling (at-most-once)
 - Trade POST/DELETE under `/trading/execution/`, copy-trading writes, `PATCH` of a position (`/trading/[demo/]positions/{id}`), the money-moving POSTs above and `subportfolios create` are sent once (via `api` the kind is chosen by method and path). Retried only on 429 (waits 15, 30, 60 s, max 3). Calls are spaced at least 3 s apart (persisted across processes).
-- Timeout, reset, 502/503/504, non-JSON 5xx or unparseable 2xx: wait about 10 s, read the PnL endpoint and look for the trade (new position/order for instrument+side; position gone for close; order gone for cancel). Found: exit 0 and say so. Not found: exit 1 "did not land, not resent". Read failed: exit 5.
+- `trade open`: `POST /api/v2/trading/execution[/demo]/orders` with `action: open`, `transaction: buy|sellShort`, `instrumentId` (never `symbol`), `orderType: mkt`, `leverage`, `amount` + `orderCurrency: usd` or `units`, optional `stopLossRate`, `takeProfitRate`, `stopLossType: trailing`; `settlementType` omitted. A 200 means accepted, not executed: output says so with `orderId` and `referenceId` (the `x-request-id` sent; the same on 429 retries).
+- Unclear answer to a v2 order (the cases below, or a 2xx without `orderId`): wait about 10 s, `GET /api/v2/trading/info/[demo/]orders:lookup?referenceId=`. `status.id` 3, 5: executed, exit 0. 1, 2, 11, 12: pending, exit 0. 4, 10: rejected, exit 1 with `errorCode`/`errorMessage`. 404 or empty (the order may not be indexed yet): the portfolio is checked; a match is exit 0, otherwise exit 5. Anything else: exit 5. Only if the lookup request itself fails is the portfolio matched as below.
+- Other trades. Timeout, reset, 502/503/504, non-JSON 5xx or unparseable 2xx: wait about 10 s, read the PnL endpoint and look for the trade (new position/order for instrument+side; position gone for close; order gone for cancel). Found: exit 0 and say so. Not found: exit 1 "did not land, not resent". Read failed: exit 5.
 - 4xx (except 429) and 5xx with a JSON body: error shown, exit 1, never resent.
 
 ## Read handling

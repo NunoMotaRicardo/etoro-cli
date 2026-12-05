@@ -43,6 +43,9 @@ type Request struct {
 	Query  []KV
 	Body   []byte
 	Kind   Kind
+	// RequestID is sent as x-request-id on every attempt; empty means a fresh
+	// one per attempt.
+	RequestID string
 }
 
 // Response is a raw API response.
@@ -214,7 +217,11 @@ func (c *Client) once(ctx context.Context, r Request, path string) (*Response, e
 	}
 	req.Header.Set("x-api-key", c.APIKey)
 	req.Header.Set("x-user-key", c.UserKey)
-	req.Header.Set("x-request-id", NewRequestID())
+	id := r.RequestID
+	if id == "" {
+		id = NewRequestID()
+	}
+	req.Header.Set("x-request-id", id)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", c.UserAgent)
 	if r.Body != nil {

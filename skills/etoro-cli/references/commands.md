@@ -18,7 +18,7 @@ Global flags: `--real` `--profile <name>` (or `ETORO_PROFILE`; required once mor
 - `history --since YYYY-MM-DD [--page N --page-size N]`: real key needed for the real endpoint
 
 ## Trading (all need `--yes`; real also `--real`)
-- `trade open <SYM|id> --buy|--sell (--amount USD | --units N) [--leverage N] [--sl R] [--tp R] [--tsl]`
+- `trade open <SYM|id> --buy|--sell (--amount USD | --units N) [--leverage N] [--sl R] [--tp R] [--tsl]` (`--sell` = short; it, leverage >1 and `--tsl` need `--sl`). "accepted" is not "executed": verify with `portfolio`
 - `trade close <positionId> [--units N]`
 - `order limit <SYM|id> --buy|--sell --rate R (--amount|--units) [--leverage N --sl R --tp R]`
 - `order cancel <orderId> --kind open|close|limit`

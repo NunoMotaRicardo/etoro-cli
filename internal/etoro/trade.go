@@ -47,6 +47,8 @@ const (
 	OutcomeFound Outcome = "found"
 	// OutcomeNotFound: ambiguous response and the portfolio does not show the trade.
 	OutcomeNotFound Outcome = "not-found"
+	// OutcomeRejected: ambiguous response and the lookup shows a rejected order.
+	OutcomeRejected Outcome = "rejected"
 	// OutcomeUnknown: ambiguous and the portfolio could not settle it.
 	OutcomeUnknown Outcome = "unknown"
 )
@@ -59,6 +61,7 @@ type TradeResult struct {
 	Outcome Outcome
 	Resp    *Response
 	ID      string // order id when the response carried one
+	Ref     string // referenceId of a v2 order
 	Detail  string
 	Cause   string
 }
