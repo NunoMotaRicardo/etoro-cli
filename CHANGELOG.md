@@ -7,6 +7,9 @@ change to a flag or exit code bumps the minor version and is marked **BREAKING**
 
 ## [Unreleased]
 
+### Fixed
+- The Agent Skill now lists the new commands in its trigger description and top commands, and has a rule for `money transfer` (real money, `--real`, exit 5 handling).
+
 ## [0.6.0] - 2026-12-17
 
 Not verified against the live eToro API: the new commands follow the public OpenAPI v1.471.0 and are tested against fakes only.
