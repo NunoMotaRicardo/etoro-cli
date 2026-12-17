@@ -25,7 +25,7 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 | 5 | ambiguous trade outcome, still unknown after reconciliation: never resend |
 
 ## State-changing commands
-`trade open|close`, `order limit|cancel`, `watchlists create|rename|delete|items add|remove`, `subportfolios create|delete|token create|delete`, and `api` with any method other than GET (except read-only POST routes in the snapshot). Without `--yes`: nothing is sent, one line on stderr `error: confirmation required: [env] <summary>; re-run with --yes to execute`, exit 4. With `--yes` on real in an interactive terminal the summary is shown and the user must type `yes`.
+`trade open|close`, `order limit|cancel`, `watchlists create|rename|delete|items add|remove`, `subportfolios create|delete|token create|delete`, `alerts create|update|delete`, `notifications read`, `money transfer`, and `api` with any method other than GET (except read-only POST routes in the snapshot). Without `--yes`: nothing is sent, one line on stderr `error: confirmation required: [env] <summary>; re-run with --yes to execute`, exit 4. With `--yes` on real in an interactive terminal the summary is shown and the user must type `yes`.
 
 ## Commands
 | Command | Behaviour |
@@ -52,6 +52,7 @@ A profile is one eToro account; each holds its own demo and real key pairs. Name
 | `people <username>...` | profiles/CIDs |
 | `investors search [--period P --sort S --popular -q k=v]`, `investor <user> gain\|portfolio\|tradeinfo` | popular investors |
 | `curated-lists`, `recommendations [n]` | lists; `n` is 1..100 (default 10), else exit 2 |
+| `me`, `balances`, `notifications [read]`, `clubs`, `top-assets`, `alerts [create\|update\|delete]`, `aggregate-portfolio`, `costs`, `eligibility`, `rankings [presets\|tags\|summary]`, `portfolio-search`, `money balance\|eligibility\|limits\|fees\|show\|lookup\|transfer`, `sub-accounts [tokens\|token-scopes]`, `sso [scopes]` | routes per OpenAPI v1.471.0. `costs` and `eligibility` are read-only POSTs (never gated); `money transfer` is real-only and sent once (exit 5 on a lost answer) |
 | `subportfolios [list]`, `create ...`, `delete <id>`, `token create\|delete ...` | agent portfolios (`/agent-portfolios`; v2 create). Token secret only via `--token-file` or `--show-token` (see below) |
 
 ## Route lists

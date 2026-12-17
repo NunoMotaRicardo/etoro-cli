@@ -27,6 +27,8 @@ Without `--yes` nothing is sent (exit 4). Stop-loss, take-profit and leverage ab
 ## Social and lists
 `watchlists` (`show`, `create`, `rename`, `delete`, `items add|remove`) · `people name...` · `investors search --period LastYear` · `investor name gain|portfolio|tradeinfo` · `curated-lists` · `recommendations 10` (at most 100) · `subportfolios` (`create` needs `--real`; `delete`, `token create|delete`)
 
+`me` · `balances [--type --currency --zero --sub-accounts]` · `alerts [--symbol --id --instrument]` with `create <SYM> <price>`, `update <id> <price>`, `delete <id>` (need `--yes`) · `notifications [read]` · `aggregate-portfolio` · `costs <SYM> [--action --transaction --amount --units --leverage]` and `eligibility <SYM>...` (read-only, nothing is traded) · `rankings --period P` with `presets|tags|summary` · `portfolio-search <text> --type trader|smart-portfolio` · `clubs` · `top-assets <gcid>` · `money balance|eligibility|limits|fees|show|lookup` and `money transfer` (REAL money: needs `--real` and `--yes`, sent once, exit 5 means run `money lookup <reference>`) · `sub-accounts [tokens|token-scopes]` · `sso [scopes]`
+
 `subportfolios create` and `token create` return a user token only once: pass `--token-file <path>` (recommended) or `--show-token`. An unwritable path is refused before anything is sent, and the file is always left mode 0600. Ids that are empty or contain whitespace, `/ ? # % \` or `..` are refused (exit 2) before any request. If one of these commands exits 1 saying something WAS created, do not re-run it; follow the message (see [Troubleshooting](Troubleshooting.md)).
 
 ## Any route

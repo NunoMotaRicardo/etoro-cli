@@ -28,6 +28,10 @@ Global flags: `--real` `--profile <name>` (or `ETORO_PROFILE`; required once mor
 - `watchlists`, `watchlists show <id>`, `create <name>`, `rename <id> <name>`, `delete <id>`, `items add|remove <id> <SYM|id>... [--type Instrument|Person]`
 - `people <username>...`, `investors search [--period P --sort S --popular -q key=value]`, `investor <username> gain|portfolio|tradeinfo`
 - `curated-lists`, `recommendations [n]` (n up to 100)
+- `me`, `balances [--type --currency --zero --sub-accounts]`, `notifications` (`read` needs `--yes`), `clubs`, `top-assets <gcid>`, `aggregate-portfolio`, `rankings --period P [presets|tags|summary]`, `portfolio-search <text> --type trader|smart-portfolio`, `sub-accounts [tokens|token-scopes]`, `sso [scopes]`: reads
+- `alerts [--symbol S]` list; `alerts create <SYM> <price>`, `alerts update <id> <price>`, `alerts delete <id>` need `--yes`
+- `costs <SYM|id> [--action open|close --transaction buy|sell|sellShort|buyToCover --amount N --units N --leverage N]`, `eligibility <SYM|id>...`: read-only what-ifs, nothing is traded
+- `money balance|eligibility|limits|fees|show <id>|lookup <ref>` reads; `money transfer --from-type T --from-id I --to-type T --to-id I --amount N --currency C` moves REAL money: needs `--real` and `--yes`, sent once, exit 5 means never re-run, check `money lookup <reference>`
 - `subportfolios [list]`, `create --name N --amount USD --token-name T --scope demo:read|... (--token-file F|--show-token)` (real only: moves money, sent once, exit 5 if unclear, never re-run), `delete <id>`, `token create|delete`
   - The user token is returned once; prefer `--token-file` (`--show-token` would put the secret in the chat). If create exits 1 saying something WAS created, never re-run it: relay the message to the user (do not read a `recovered-token-*` file).
 

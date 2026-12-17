@@ -54,6 +54,9 @@ required, 5 ambiguous trade outcome (never resend; check 'etoro-cli portfolio').
 		a.cmdTrade(), a.cmdOrder(),
 		a.cmdWatchlists(), a.cmdPeople(), a.cmdInvestors(), a.cmdInvestor(),
 		a.cmdCuratedLists(), a.cmdRecommendations(), a.cmdSubportfolios(),
+		a.cmdMe(), a.cmdBalances(), a.cmdNotifications(), a.cmdClubs(), a.cmdTopAssets(), a.cmdAlerts(),
+		a.cmdAggregate(), a.cmdCosts(), a.cmdEligibility(), a.cmdRankings(), a.cmdPortfolioSearch(),
+		a.cmdMoney(), a.cmdSubAccounts(), a.cmdSSO(),
 	)
 	return root
 }

@@ -7,6 +7,13 @@ change to a flag or exit code bumps the minor version and is marked **BREAKING**
 
 ## [Unreleased]
 
+Not verified against the live eToro API: the new commands follow the public OpenAPI v1.471.0 and are tested against fakes only.
+
+### Added
+- Read commands: `me`, `balances`, `notifications`, `clubs`, `top-assets`, `alerts`, `aggregate-portfolio`, `costs` (what-if, sends nothing to trade), `eligibility`, `rankings` (`presets`, `tags`, `summary`), `portfolio-search`, `money` (`balance`, `eligibility`, `limits`, `fees`, `show`, `lookup`), `sub-accounts` (`tokens`, `token-scopes`) and `sso` (`scopes`).
+- Write commands, all behind `--yes`: `alerts create|update|delete`, `notifications read`, and `money transfer`, which moves real money, needs `--real`, is sent once with a request reference id, and exits 5 pointing at `money lookup <ref>` if the answer is lost.
+- Not curated yet (use `etoro-cli api`): copy trading, sub-account and OAuth-app writes, `instrument-breakdown`.
+
 ## [0.5.0] - 2026-12-05
 
 Not verified against the live eToro API: the new order, cancel and search calls follow the public OpenAPI v1.441.0 and are tested against fakes only. The planned demo-account test was skipped for this release.
